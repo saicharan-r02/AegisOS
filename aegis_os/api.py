@@ -383,19 +383,25 @@ def _maybe_open_pull_request(
         if pr_url:
             state.context_variables["pr_url"] = pr_url
             store.save_checkpoint(state)
-            global_bus.publish(
-                PROpenedEvent(
-                    session_id=state.session_id,
-                    pr_url=pr_url,
-                    branch=branch,
-                    owner=owner,
-                    repo=repo,
-                )
-            )
+
+            bus = global_bus
+            if bus is not None:
+                bus.publish(
+                        PROpenedEvent(
+                            session_id=state.session_id,
+                            pr_url=pr_url,
+                            branch=branch,
+                            owner=owner,
+                            repo=repo,
+                        )
+                    )
+            else:
+                logger.warning("Event bus is not initialized; PR event was not published.")
+
             logger.info("Mission %s created Pull Request: %s", state.session_id, pr_url)
             return pr_url
     except Exception as exc:
-        logger.warning("Failed to automatically open PR for mission %s: %s", state.session_id, exc)
+        logger.warning("Failed to automatically open PR for mission %s: %s", state.session_id    , exc)
     return None
 
 
