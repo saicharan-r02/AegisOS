@@ -1054,7 +1054,10 @@ def serve_root() -> RedirectResponse:
     """PR Pilot is the only web interface, so the root URL lands on it."""
     return RedirectResponse(url="/pr-pilot")
 
+class _UIAssets(StaticFiles):
+    """Serve the built UI bundles, answering 404 (never 500) while the UI is not built."""
 
-# Hashed JS/CSS bundles referenced by index.html. check_dir=False keeps the API
-# importable (and testable) before the UI has been built.
-app.mount("/assets", StaticFiles(directory=_STATIC_DIR / "assets", check_dir=False), name="ui-assets")
+    async def check_config(self) -> None:
+        return None
+
+app.mount("/assets", _UIAssets(directory=_STATIC_DIR / "assets", check_dir=False), name="ui-assets")
