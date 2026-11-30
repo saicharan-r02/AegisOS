@@ -45,11 +45,6 @@ STATUS_COLORS = {
 
 
 class AegisDisplay:
-    """
-    Rich visual presentation layer for AegisOS.
-    Renders terminal banners, live telemetry streams, reports, and mission summaries.
-    """
-
     def __init__(self, console: Console | None = None) -> None:
         self.console = console or Console(
             highlight=False,
