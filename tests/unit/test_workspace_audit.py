@@ -1,4 +1,3 @@
-"""workspace_audit compares test files against the commit a mission started from."""
 import subprocess
 from pathlib import Path
 
@@ -89,7 +88,6 @@ def test_objective_can_explicitly_allow_test_edits(repo: Path):
 
 
 def test_committed_changes_during_mission_are_still_detected(repo: Path):
-    """Dev commits as it goes, so comparison must be against the START commit, not HEAD."""
     base = current_commit(repo)
     (repo / "tests" / "test_math.py").write_text("def test_add():\n    assert 1 + 1 == 2\n    assert 2 + 2 == 4\n")
     _git(repo, "add", "-A")
