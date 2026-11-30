@@ -87,6 +87,27 @@ Open `http://127.0.0.1:8000` in your browser. If the UI has not been built, `/pr
 
 **UI development:** run `aegis server --port 8000` in one terminal and `npm run dev` inside `web/` in another. Vite serves the app on `http://localhost:5173` with hot reload and proxies `/api` to the API server. `npm run lint` and `npm run build` type-check and lint the UI; the Docker image and CI run the same build.
 
+### 5. Save PR Pilot runs in a database (optional, recommended when deployed)
+Every analyze and execute run is saved as one row in the `pr_pilot_runs` table. With no setup a local SQLite file (`.aegis/pr_pilot.db`) is used. On a host whose disk is wiped on restart (Render free), use PostgreSQL. [Neon](https://neon.com) has a free plan with no expiry.
+
+1. Create a Neon project, click **Connect**, and copy the connection string. Use the **pooled** one (its host contains `-pooler`); it suits a server that opens a short connection per save.
+2. Put it in `.env` locally, or in the Render environment variables (never commit it):
+
+```
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require
+```
+
+3. Run `pip install -r requirements.txt` once (adds the `psycopg` driver), then start the server. The banner shows `Run history   : PostgreSQL <host>/<db>` and the table is created automatically.
+4. Look at the saved runs from any shell with `psql` (or Neon's **SQL Editor**):
+
+```powershell
+psql $env:DATABASE_URL -c "SELECT created_at, kind, status, owner, repo, issue_number, pr_url FROM pr_pilot_runs ORDER BY created_at DESC LIMIT 10;"
+```
+
+Cloned repositories are not stored in the database: they are temporary working copies in `workspaces/`. PR Pilot keeps the newest 5 and deletes older ones after each run (`AEGIS_PR_PILOT_KEEP_WORKSPACES`; `0` deletes each clone right after its run). If the database is unreachable, PR Pilot keeps working and that run is simply not saved.
+
+Speed: a run is saved after its response has been sent, on two dedicated background threads that no other request uses, with at most 25 saves waiting. A slow or unreachable database therefore cannot slow PR Pilot or any other page; at worst the newest runs are not saved and a warning is logged.
+
 ---
 
 ## 🧠 Architecture & Security
