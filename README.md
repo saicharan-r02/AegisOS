@@ -1,9 +1,10 @@
 <div align="center">
 
-# ??? AegisOS ? PR Pilot & Autonomous Engineering Runtime
+# 🛡️ AegisOS — PR Pilot & Autonomous Engineering Runtime
 ### From GitHub issue to merged-ready PR, backed by a guarded multi-agent runtime
 
 [![CI](https://github.com/saicharan-r02/AegisOS/actions/workflows/ci.yml/badge.svg)](https://github.com/saicharan-r02/AegisOS/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-PR_Pilot-00d2ff?style=for-the-badge&logo=render&logoColor=white)](https://aegisos-voyv.onrender.com/pr-pilot)
 [![Version](https://img.shields.io/badge/Version-2.1.1-00d2ff?style=for-the-badge)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-4a7fdb?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
 [![Security Policy](https://img.shields.io/badge/Security-In--Code_Sandboxed-d942ff?style=for-the-badge&logo=shield)](SECURITY.md)
@@ -13,10 +14,16 @@
   <strong>AegisOS</strong> pairs the interactive <strong>PR Pilot</strong> web interface with a guarded engineering runtime that analyzes GitHub issues, drafts patches and PR guides, and executes branch creation, patching, local verification, commits, and pull requests.
 </p>
 
-[Quickstart](#-quickstart-in-60-seconds) ?
-[How PR Pilot Works](#-how-pr-pilot-works) ?
-[Architecture & Security](#-architecture--security) ?
-[CLI Reference](#-cli-command-reference) ?
+<p align="center">
+  🌐 <strong>Live Deployment:</strong> <a href="https://aegisos-voyv.onrender.com/pr-pilot">https://aegisos-voyv.onrender.com/pr-pilot</a>
+</p>
+
+[Live Demo](https://aegisos-voyv.onrender.com/pr-pilot) ·
+[How PR Pilot Works](#-how-pr-pilot-works) ·
+[Screenshots](#-pr-pilot-in-action) ·
+[Quickstart](#-quickstart-in-60-seconds) ·
+[Architecture & Security](#-architecture--security) ·
+[CLI Reference](#-cli-command-reference) ·
 [Documentation](#-documentation-index)
 
 </div>
@@ -25,7 +32,7 @@
 
 ## 🛩️ How PR Pilot Works
 
-Launch the server (`aegis server --port 8000`) and open `http://127.0.0.1:8000` (or `/pr-pilot`):
+Try the hosted app at **[https://aegisos-voyv.onrender.com/pr-pilot](https://aegisos-voyv.onrender.com/pr-pilot)** (Render free tier may take a few seconds to wake on first request), or launch locally with `aegis server --port 8000` and open `http://127.0.0.1:8000` (or `/pr-pilot`):
 
 1. **Paste a GitHub Issue URL** (plus your optional GitHub username and any extra code or logs).
 2. **Analyze & solve issue** (`POST /api/pr-pilot/analyze`): Fetches the issue from GitHub, diagnoses the root cause via NVIDIA NIM (`ProviderRouter`), and generates four tabs:
@@ -42,6 +49,40 @@ curl -X POST http://127.0.0.1:8000/api/pr-pilot/analyze \
 ```
 
 > **Note on API Authentication**: `AEGIS_API_TOKEN` is optional; when set in `.env`, `/api/*` requires the `X-Aegis-Token` header; the `/api/events` WebSocket, `/docs`, and static pages are exempt.
+
+---
+
+## 📸 PR Pilot in Action
+
+### 1. Issue Input & Pipeline Overview
+Paste any GitHub issue URL (with optional username, logs, or relevant code) to trigger automated fetching and root-cause analysis.
+
+![PR Pilot Home UI](docs/images/01-pr-pilot-home.png)
+
+### 2. Analysis Tab
+Classifies the issue (`BUG`, `EASY`), summarizes the problem, pinpoints the root cause and affected files, and outlines a concrete fix plan and potential risks.
+
+![PR Pilot Analysis Tab](docs/images/02-analysis-tab.png)
+
+### 3. Solution Tab
+Generates a unified patch diff alongside unit tests ready to copy or apply autonomously.
+
+![PR Pilot Solution Tab](docs/images/03-solution-tab.png)
+
+### 4. PR Guide Tab
+Walks through a 10-step Git workflow—forking, cloning, branching, applying the patch, testing, committing, and opening the PR—customized to your repository and username.
+
+![PR Pilot PR Guide Tab](docs/images/04-pr-guide-tab.png)
+
+### 5. PR Text Tab
+Provides a ready-to-copy PR title, structured PR description, commit message, and branch name.
+
+![PR Pilot PR Text Tab](docs/images/05-pr-text-tab.png)
+
+### 6. Autonomous Execution via AegisOS
+Clones the target repository into `workspaces/`, checks out the fix branch, applies the patch, runs syntax verification (`py_compile exit=0`), commits locally (`COMMITTED_LOCAL`), and opens a PR when `GITHUB_TOKEN` is configured.
+
+![PR Pilot Autonomous Execution](docs/images/06-autonomous-execution.png)
 
 ---
 
@@ -86,6 +127,8 @@ aegis server --port 8000
 Open `http://127.0.0.1:8000` in your browser. If the UI has not been built, `/pr-pilot` answers with `503` and the build command above.
 
 **UI development:** run `aegis server --port 8000` in one terminal and `npm run dev` inside `web/` in another. Vite serves the app on `http://localhost:5173` with hot reload and proxies `/api` to the API server. `npm run lint` and `npm run build` type-check and lint the UI; the Docker image and CI run the same build.
+
+**Container & Render deployment:** `Dockerfile`, `docker-compose.yml`, and `render.yaml` are included for containerized hosting. `Dockerfile` builds `web/` in a `node:22-alpine` stage and serves the compiled UI + FastAPI runtime on port `8000`.
 
 ### 5. Save PR Pilot runs in a database (optional, recommended when deployed)
 Every analyze and execute run is saved as one row in the `pr_pilot_runs` table. With no setup a local SQLite file (`.aegis/pr_pilot.db`) is used. On a host whose disk is wiped on restart (Render free), use PostgreSQL. [Neon](https://neon.com) has a free plan with no expiry.
@@ -141,6 +184,8 @@ Budgets are bounded and configured in `aegis.toml` (e.g. `max_tokens = 1500000`,
 | `status` | Inspect past missions and step traces | `aegis status` |
 | `audit` | Run static security scan on target | `aegis audit -t aegis_os/` |
 | `test` | Run QA test verification with diagnosis | `aegis test -t tests/` |
+| `benchmark` | Run AegisJudge evaluation suite | `aegis benchmark` |
+| `config` | Validate and inspect `aegis.toml` configuration | `aegis config` |
 
 ---
 
