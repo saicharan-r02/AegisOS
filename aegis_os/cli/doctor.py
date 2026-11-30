@@ -1,5 +1,3 @@
-"""Diagnostic doctor command checking environment, keys, Docker, git, models, and permissions."""
-
 from __future__ import annotations
 
 import os
@@ -13,14 +11,11 @@ from aegis_os.config.validator import validate_config_file
 
 
 class AegisDoctor:
-    """Performs comprehensive pre-flight health checks for AegisOS."""
-
     def __init__(self, workspace_root: Path | str = ".") -> None:
         self.workspace_root = Path(workspace_root).resolve()
         self.display = AegisDisplay()
 
     def run_diagnostics(self) -> int:
-        """Run all diagnostic checks and print report. Returns 0 if healthy, 1 if critical issue found."""
         self.display.console.print(
             "\n[bold cyan]╔═══════════════════════════════════════════════════════════╗[/bold cyan]"
         )
@@ -33,7 +28,6 @@ class AegisDoctor:
 
         all_ok = True
 
-        # 1. Python Version
         py_ver = sys.version_info
         if py_ver >= (3, 11):
             self.display.console.print(
@@ -45,7 +39,6 @@ class AegisDoctor:
             )
             all_ok = False
 
-        # 2. Git Installation & Workspace Status
         git_path = shutil.which("git")
         if git_path:
             git_ver = subprocess.run(
@@ -69,7 +62,6 @@ class AegisDoctor:
             )
             all_ok = False
 
-        # 3. Docker Daemon Availability
         docker_path = shutil.which("docker")
         if docker_path:
             docker_info = subprocess.run(
@@ -88,7 +80,6 @@ class AegisDoctor:
                 "[yellow]⚠ Docker Daemon:[/yellow] Not installed (commands will run in host subprocess mode under --unsafe-local)"
             )
 
-        # 4. LLM API Key Presence
         from aegis_os.kernel.llm import LLMConfig
 
         cfg = LLMConfig()
@@ -105,7 +96,6 @@ class AegisDoctor:
                 "[yellow]⚠ LLM API Keys:[/yellow] No API keys detected in environment (offline/mock mode only)"
             )
 
-        # 5. Configuration Validation
         config_path = self.workspace_root / "aegis.toml"
         if not config_path.exists():
             config_path = Path("aegis.toml")
@@ -125,7 +115,6 @@ class AegisDoctor:
                 "[yellow]⚠ Configuration:[/yellow] aegis.toml not found; using built-in defaults"
             )
 
-        # 6. Workspace Filesystem Permissions
         try:
             test_file = self.workspace_root / ".aegis_doctor_write_test"
             test_file.write_text("ok", encoding="utf-8")
