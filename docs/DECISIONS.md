@@ -148,3 +148,15 @@ AegisOS is being transformed from a prototype ReAct multi-agent pipeline into an
   4. **Build output is generated:** Vite writes to `aegis_os/static/`, which is git-ignored. The `Dockerfile` builds it in a Node stage, CI runs `npm ci`, `npm run lint` and `npm run build` in a `frontend-build` job that the test job depends on, and `web` stays excluded from ruff.
   5. **Backend retained:** the Mission Control REST/WebSocket API (`/api/missions`, `/api/stats`, `/api/memory`, `/api/approvals`, `/api/events`) is unchanged and remains covered by `test_api_real_missions.py` and `test_tracing_and_api.py`. Only its UI was removed.
   6. **Regression guard:** `tests/unit/test_web_ui_routes.py` asserts the root redirect, the built/unbuilt behavior of `/pr-pilot`, that the old dashboard bundle stays gone, and that `web/src` contains no War Room markers.
+
+## ADR 0014: PR Pilot Run History in PostgreSQL (SQLite Fallback); Clones Stay Temporary
+- **Status:** Accepted
+- **Date:** 2026-11-29
+- **Context:** PR Pilot saved nothing. Every execute run cloned the target repository into `workspaces/` and left it there, so the folder grew until the disk was full, and on hosts with an ephemeral disk (Render free) nothing survived a restart. The clones also carried the GitHub token in `.git/config` because `git push -u` was given a token-bearing URL.
+- **Decisions:**
+  1. **Records, not repositories:** each analyze and execute run is stored as one row in `pr_pilot_runs` (issue, status, branch, commit, PR URL, and the full analysis or request/result as JSON). A clone is a file tree that GitHub already holds and would exhaust a free database quickly, so it is not stored.
+  2. **PostgreSQL in production, SQLite for development:** `DATABASE_URL` (`postgres://` or `postgresql://`) selects PostgreSQL through psycopg 3; `sqlite:///file.db` or no value selects SQLite (`.aegis/pr_pilot.db`). Neon is the recommended free host (no expiry, scales to zero when idle), so connections are opened per call instead of pooled.
+  3. **Best-effort writes that cannot slow the app:** records are saved after the response is sent, on a dedicated pool of two daemon threads with at most 25 saves waiting (more are dropped with a warning), so a hung database can never use up the web server's own threads. Each save also sets a 15 s `statement_timeout` (`SET LOCAL`, which works through Neon's pooled connection). A database outage is logged and never fails or slows a request. `aegis server` prints the active store and checks it at startup, waiting at most 5 seconds.
+  4. **Bounded disk:** after every execute run `workspaces/pr-pilot-*` is pruned to the newest 5 (`AEGIS_PR_PILOT_KEEP_WORKSPACES`; `0` removes each clone right after its run). Clones used in the last 15 minutes are never removed, so concurrent runs are safe.
+  5. **Token hygiene:** `git push` no longer uses `-u`, so the token-bearing URL is not written into the clone's `.git/config`.
+  6. **Scope:** the Mission Control stores (checkpoints, traces, memory) stay on SQLite; moving them is a separate change.
