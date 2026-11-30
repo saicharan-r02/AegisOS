@@ -1,5 +1,3 @@
-"""Git shadow branch and filesystem snapshot management for time-travel debugging."""
-
 from __future__ import annotations
 
 import shutil
@@ -8,8 +6,6 @@ from pathlib import Path
 
 
 class ShadowBranchManager:
-    """Manages ephemeral git shadow branches and tagged filesystem step checkpoints."""
-
     def __init__(self, workspace_root: Path, snapshots_dir: Path | None = None) -> None:
         self.workspace_root = Path(workspace_root).resolve()
         self.snapshots_dir = (snapshots_dir or (self.workspace_root / ".aegis" / "snapshots")).resolve()
@@ -26,17 +22,14 @@ class ShadowBranchManager:
         )
 
     def is_git_repo(self) -> bool:
-        """Check if workspace is a git repository."""
         proc = self._run_git(["rev-parse", "--is-inside-work-tree"])
         return proc.returncode == 0 and "true" in proc.stdout.lower()
 
     def get_current_branch(self) -> str:
-        """Get the active git branch name or HEAD."""
         proc = self._run_git(["rev-parse", "--abbrev-ref", "HEAD"])
         return proc.stdout.strip() if proc.returncode == 0 else "main"
 
     def create_shadow_branch(self, session_id: str) -> str:
-        """Create and checkout an isolated shadow branch for the mission: aegis/mission/{session_id}."""
         clean_id = session_id.replace("/", "_").replace("\\", "_")
         branch_name = f"aegis/mission/{clean_id}"
 
@@ -51,7 +44,6 @@ class ShadowBranchManager:
         return branch_name
 
     def commit_step(self, session_id: str, step_index: int, message: str = "") -> str:
-        """Commit current filesystem state and tag with aegis/checkpoint/{session_id}/{step_index}."""
         clean_id = session_id.replace("/", "_").replace("\\", "_")
         tag_name = f"aegis/checkpoint/{clean_id}/{step_index}"
 
@@ -63,7 +55,7 @@ class ShadowBranchManager:
             rev_proc = self._run_git(["rev-parse", "HEAD"])
             return rev_proc.stdout.strip() if rev_proc.returncode == 0 else tag_name
 
-        # Fallback: copy snapshot to .aegis/snapshots/{session_id}/{step_index}
+        # Fallback snapshot when workspace is not a git repository.
         snap_path = self.snapshots_dir / clean_id / str(step_index)
         if snap_path.exists():
             shutil.rmtree(snap_path, ignore_errors=True)
@@ -81,7 +73,6 @@ class ShadowBranchManager:
         return str(snap_path)
 
     def restore_step(self, session_id: str, step_index: int) -> tuple[bool, str]:
-        """Restore filesystem to the exact state at step_index."""
         clean_id = session_id.replace("/", "_").replace("\\", "_")
         tag_name = f"aegis/checkpoint/{clean_id}/{step_index}"
 
@@ -94,12 +85,10 @@ class ShadowBranchManager:
                     return True, f"Filesystem restored to git tag '{tag_name}'."
                 return False, f"Git reset failed: {reset_proc.stderr}"
 
-        # Fallback snapshot restore
         snap_path = self.snapshots_dir / clean_id / str(step_index)
         if not snap_path.is_dir():
             return False, f"No filesystem snapshot found for step {step_index}."
 
-        # Remove existing files except protected dirs and open database files
         locked_suffixes = {".db", ".sqlite", ".sqlite3"}
         for item in self.workspace_root.iterdir():
             if item.name in {".git", ".aegis", ".venv", "node_modules", "__pycache__"}:
@@ -116,7 +105,6 @@ class ShadowBranchManager:
                     # File is locked by another process – skip gracefully
                     pass
 
-        # Copy back from snapshot
         for item in snap_path.iterdir():
             dest = self.workspace_root / item.name
             if item.is_dir():
@@ -132,7 +120,6 @@ class ShadowBranchManager:
         success: bool,
         target_branch: str | None = None,
     ) -> bool:
-        """Merge shadow branch on success or restore base branch on abort."""
         if not self.is_git_repo():
             return True
 
@@ -141,12 +128,10 @@ class ShadowBranchManager:
         base = target_branch or self._base_branch or "main"
 
         if success:
-            # Checkout base branch and merge shadow branch
             self._run_git(["checkout", base])
             proc = self._run_git(["merge", "--no-ff", "-m", f"Merge Aegis mission {session_id}", shadow_branch])
             return proc.returncode == 0
         else:
-            # Mission failed or aborted: switch back to base branch leaving it untouched
             self._run_git(["checkout", base])
             self._run_git(["reset", "--hard", "HEAD"])
             return True
