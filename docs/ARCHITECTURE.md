@@ -138,6 +138,7 @@ AegisOS/
 │   ├── memory/          # Multi-tier episodic memory & learned conventions
 │   ├── orchestration/   # Dynamic DAG planner, worktree manager & adaptive loop
 │   ├── pr_pilot.py      # PR Pilot feature: GitHub issue analysis & patch guide
+│   ├── pr_pilot_store.py # PR Pilot run history (PostgreSQL via DATABASE_URL, SQLite fallback)
 │   ├── sandbox/         # Docker container sandbox, subprocess fallback, policy
 │   ├── security/        # SecretRedactor & static analysis scanners
 │   ├── static/          # Generated PR Pilot UI build output (git-ignored; `npm run build` in `web/`)
