@@ -1,5 +1,3 @@
-"""Unit tests for Phase 8: Mission tracing, secret redaction, replay engine, and API endpoints."""
-
 from __future__ import annotations
 
 import json
@@ -18,8 +16,6 @@ from aegis_os.tracing.tracer import MissionTracer
 
 
 class TestSecretRedactor:
-    """Validate regex and Shannon entropy secret detection."""
-
     def test_redacts_openai_and_anthropic_keys(self):
         redactor = SecretRedactor()
         sample = "Here is my key: sk-proj-1234567890abcdefghijklmnop and anthropic: sk-ant-api03-abcdefghijklmnopqrstuvwxyz"
@@ -37,7 +33,6 @@ class TestSecretRedactor:
 
     def test_redacts_high_entropy_strings(self):
         redactor = SecretRedactor(entropy_threshold=3.8, min_length=24)
-        # Random high-entropy token
         high_ent = "7fA9bK2mZ8qX5vN1wP4tL6yR3jH0"
         sample = f"Configuration token={high_ent} saved"
         redacted = redactor.redact(sample)
@@ -45,8 +40,6 @@ class TestSecretRedactor:
 
 
 class TestMissionTracer:
-    """Validate structured span tracking, nesting, and JSONL export."""
-
     def test_span_lifecycle_and_nesting(self, tmp_path: Path):
         db_path = tmp_path / "traces.db"
         tracer = MissionTracer(mission_id="sess-001", objective="Build auth module", db_path=db_path)
@@ -99,13 +92,10 @@ class TestMissionTracer:
 
 
 class TestReplayEngine:
-    """Validate zero-LLM deterministic replay of past mission steps."""
-
     def test_replay_terminal_steps(self, tmp_path: Path):
         db_path = tmp_path / "checkpoints.db"
         store = CheckpointStore(db_path)
 
-        # Record a dummy mission with steps
         state = AgentState(
             session_id="replay-test",
             mission_goal="Build calculator",
@@ -130,8 +120,6 @@ class TestReplayEngine:
 
 
 class TestAPIPhase8Endpoints:
-    """Validate FastAPI mission controls, diffs, approvals, and security."""
-
     @pytest.fixture
     def client(self, tmp_path: Path):
         db_path = tmp_path / "api_test.db"
@@ -188,14 +176,12 @@ class TestAPIPhase8Endpoints:
             status="PENDING",
         )
 
-        # List approvals
         res = client.get("/api/approvals")
         assert res.status_code == 200
         items = res.json()
         assert len(items) >= 1
         assert items[0]["approval_id"] == "appr-1"
 
-        # Act on approval
         act_res = client.post("/api/approvals/appr-1/action", json={"action": "approve"})
         assert act_res.status_code == 200
         assert act_res.json()["status"] == "APPROVED"
