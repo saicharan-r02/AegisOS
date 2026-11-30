@@ -23,7 +23,6 @@ class TestFinding(BaseModel):
     root_cause_hypothesis: str
 
 class TestReport(BaseModel):
-    """Structured test report produced by AegisQA."""
     __test__ = False
     passed: int = Field(default=0)
     failed: int = Field(default=0)
@@ -36,16 +35,7 @@ class TestReport(BaseModel):
 
 
 class AegisQA(BaseAgent):
-    """
-    Quality Assurance Agent.
-    Responsibilities:
-    - Runs pytest and interprets structured results.
-    - Diagnoses failures with root-cause analysis.
-    - Can write new test files to tests/ directory.
-    RBAC: ReadFileTool is workspace-scoped. WriteFileTool is restricted
-    to the tests/ subdirectory via the workspace_root mechanism — passing
-    `workspace_root/tests` as the root confines writes to test files only.
-    """
+    """QA agent confined to pytest and writing tests under tests/ only."""
 
     def __init__(
         self,
@@ -84,13 +74,6 @@ class AegisQA(BaseAgent):
         self.requires_tool_before_finish = True
 
     def run_and_report(self, target: str = "tests/") -> TestReport:
-        """
-        Execute tests and produce a structured TestReport.
-        Args:
-            target: pytest target (directory or specific test file/node).
-        Returns:
-            A validated TestReport Pydantic model.
-        """
         prompt = (
             f"Run pytest ONCE for target '{target}'. Do not repeat an identical command. "
             "If pytest collects zero tests, report NO_TESTS_COLLECTED immediately; do not "
@@ -124,7 +107,6 @@ class AegisQA(BaseAgent):
         return f"{marker}\n{last_output}"[:1200]
 
     def _parse_report(self, raw: str) -> TestReport:
-        """Extract TestReport data; never interpret a no-test run as success."""
         if re.search(r"NO_TESTS_COLLECTED|no tests (?:were )?collected|no tests ran", raw, re.IGNORECASE):
             return TestReport(
                 no_tests_collected=True,
