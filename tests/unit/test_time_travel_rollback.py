@@ -1,5 +1,3 @@
-"""Unit tests and benchmark for Phase 7: True Rollback and Time-Travel Debugging."""
-
 from __future__ import annotations
 
 import subprocess
@@ -35,7 +33,6 @@ class TestShadowBranchManager:
         assert not file2.exists()
 
     def test_git_shadow_branch_and_tags(self, tmp_path: Path) -> None:
-        # Initialize a real git repo
         subprocess.run(["git", "init"], cwd=tmp_path, capture_output=True, check=True)
         subprocess.run(["git", "config", "user.email", "aegis@test.com"], cwd=tmp_path, check=True)
         subprocess.run(["git", "config", "user.name", "AegisAgent"], cwd=tmp_path, check=True)
@@ -80,13 +77,11 @@ class TestTimeTravelController:
             active_role=AgentRole.DEV,
         )
 
-        # Step 1
         (tmp_path / "api.py").write_text("def get_api(): return 'v1'\n", encoding="utf-8")
         state.add_step(role=AgentRole.DEV, task_description="Write v1 API")
         state.complete_current_step()
         tt.checkpoint(state)
 
-        # Step 2: Introduce bug
         (tmp_path / "api.py").write_text("def get_api(): return 1/0\n", encoding="utf-8")
         state.add_step(role=AgentRole.DEV, task_description="Introduce bug")
         state.complete_current_step()
@@ -95,19 +90,14 @@ class TestTimeTravelController:
         assert state.current_step_index == 2
         assert "1/0" in (tmp_path / "api.py").read_text(encoding="utf-8")
 
-        # Roll back to Step 1
         restored_state, msg = tt.rollback(session_id, target_step_index=1)
 
-        # 1. Agent state restored
         assert restored_state.current_step_index == 1
         assert len(restored_state.step_history) == 1
-        # 2. Filesystem on disk restored
         assert "return 'v1'" in (tmp_path / "api.py").read_text(encoding="utf-8")
 
 
 class TestPhase7BenchmarkTrueRollback:
-    """Benchmark Phase 7: Dev introduces breaking change, trigger rollback, verify clean state & resume."""
-
     def test_benchmark_breaking_change_rollback_and_resume(self, tmp_path: Path) -> None:
         db_path = tmp_path / "checkpoints.db"
         store = CheckpointStore(db_path=db_path)
@@ -121,33 +111,26 @@ class TestPhase7BenchmarkTrueRollback:
             active_role=AgentRole.DEV,
         )
 
-        # Step 1: Initial working code
         calc_file = tmp_path / "calculator.py"
         calc_file.write_text("def add(a, b): return a + b\n", encoding="utf-8")
         state.add_step(role=AgentRole.DEV, task_description="Implement add")
         state.complete_current_step()
         tt.checkpoint(state)
 
-        # Step 2: Dev breaks the module with syntax error
         calc_file.write_text("def divide(a, b): def broken((\n", encoding="utf-8")
         state.add_step(role=AgentRole.DEV, task_description="Broken divide attempt")
         state.complete_current_step()
         tt.checkpoint(state)
 
-        # QA fails on Step 2
         assert calc_file.read_text(encoding="utf-8") == "def divide(a, b): def broken((\n"
 
-        # Time-travel rollback to Step 1
         restored_state, log_msg = tt.rollback(session_id, target_step_index=1)
 
-        # Benchmark Assertion 1: Filesystem matches Step 1 exactly (broken code gone)
         assert calc_file.read_text(encoding="utf-8") == "def add(a, b): return a + b\n"
 
-        # Benchmark Assertion 2: Agent state matches Step 1
         assert restored_state.current_step_index == 1
         assert len(restored_state.step_history) == 1
 
-        # Benchmark Assertion 3: Mission resumes from clean state to success
         calc_file.write_text(
             "def add(a, b): return a + b\n\ndef divide(a, b):\n    if b == 0: raise ValueError('zero')\n    return a / b\n",
             encoding="utf-8",
