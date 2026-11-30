@@ -1,5 +1,3 @@
-"""Test-Driven Development (TDD) cycle coordinator: Red -> Green -> Refactor."""
-
 from __future__ import annotations
 
 from enum import Enum
@@ -20,8 +18,6 @@ class TDDPhase(str, Enum):
 
 
 class TDDResult(BaseModel):
-    """Structured report of a TDD cycle execution."""
-
     phase: TDDPhase = Field(description="Final reached phase of TDD cycle")
     success: bool = Field(description="True if full Red -> Green cycle succeeded")
     test_path: str = Field(description="Path to the test file written during RED phase")
@@ -31,8 +27,6 @@ class TDDResult(BaseModel):
 
 
 class TDDCoordinator:
-    """Enforces strict Test-Driven Development workflow for developer tasks."""
-
     def __init__(
         self,
         workspace_root: Path,
@@ -48,8 +42,6 @@ class TDDCoordinator:
         task_description: str,
         test_file: str = "tests/test_feature.py",
     ) -> TDDResult:
-        """Run strict RED -> GREEN -> REFACTOR development cycle."""
-        # Step 1: RED Phase - Force Dev to write a failing test first
         red_prompt = (
             f"### TDD Step 1: RED Phase (Write Failing Test First)\n"
             f"Task: {task_description}\n\n"
@@ -76,7 +68,6 @@ class TDDCoordinator:
                 summary="TDD Violation: Test in RED phase passed without code implementation.",
             )
 
-        # Step 2: GREEN Phase - Implement feature to make test pass
         green_prompt = (
             f"### TDD Step 2: GREEN Phase (Implement Code to Pass Test)\n"
             f"The reproduction test in '{test_file}' correctly FAILED as expected:\n"
