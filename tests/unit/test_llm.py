@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pytest
@@ -18,8 +17,6 @@ NVIDIA_LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 
 class TestLLMFactory:
-    """Tests for NVIDIA-only initialization and configuration validation."""
-
     def test_missing_nvidia_api_key_raises_configuration_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
