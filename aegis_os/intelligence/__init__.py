@@ -1,5 +1,3 @@
-"""Codebase intelligence package for AegisOS."""
-
 from __future__ import annotations
 
 from aegis_os.intelligence.bm25 import BM25Index, tokenize_code
