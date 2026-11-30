@@ -1,5 +1,3 @@
-"""Workspace-scoped Git inspection and approval-gated commit tools."""
-
 from __future__ import annotations
 
 import subprocess
@@ -19,8 +17,6 @@ class GitStatusArgs(BaseModel):
 
 
 class GitStatusTool(BaseAegisTool):
-    """Read the current Git status using a fixed, read-only argument vector."""
-
     name = "git_status"
     description = "Get Git status for the current workspace."
     args_schema = GitStatusArgs
@@ -55,8 +51,6 @@ class GitDiffArgs(BaseModel):
 
 
 class GitDiffTool(BaseAegisTool):
-    """Read a Git diff with workspace-scoped path validation."""
-
     name = "git_diff"
     description = "Show a redacted unified diff of current workspace changes."
     args_schema = GitDiffArgs
@@ -106,8 +100,6 @@ class GitCommitArgs(BaseModel):
 
 
 class GitCommitTool(BaseAegisTool):
-    """Commit inside the workspace only after an approval callback grants it."""
-
     name = "git_commit"
     description = "Request approval, then create a Git commit in the current workspace."
     args_schema = GitCommitArgs
@@ -180,8 +172,6 @@ class GitLogArgs(BaseModel):
 
 
 class GitLogTool(BaseAegisTool):
-    """Show git commit logs."""
-
     name = "git_log"
     description = "Show recent git commit history with hashes, authors, dates, and messages."
     args_schema = GitLogArgs
