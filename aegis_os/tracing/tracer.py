@@ -1,5 +1,3 @@
-"""MissionTracer provides contextual span creation, SQLite trace storage, and JSONL export."""
-
 from __future__ import annotations
 
 import json
@@ -16,8 +14,6 @@ from aegis_os.tracing.models import MissionTrace, SpanRecord, SpanStatus, SpanTy
 
 
 class MissionTracer:
-    """Manages execution spans with SQLite storage and secret redaction."""
-
     def __init__(
         self,
         mission_id: str,
@@ -80,7 +76,6 @@ class MissionTracer:
             )
 
     def _redact_dict(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Recursively redact secrets in dict keys and values."""
         redacted: dict[str, Any] = {}
         for k, v in data.items():
             if isinstance(v, str):
@@ -103,7 +98,6 @@ class MissionTracer:
         role: str | None = None,
         input_data: dict[str, Any] | None = None,
     ) -> Generator[SpanRecord, None, None]:
-        """Context manager to record a span with parent tracking."""
         parent_id = self._active_spans[-1].span_id if self._active_spans else None
         safe_input = self._redact_dict(input_data or {})
         record = SpanRecord(
@@ -130,7 +124,6 @@ class MissionTracer:
             self._persist_span(record)
 
     def _persist_span(self, span: SpanRecord) -> None:
-        """Save finished span to SQLite."""
         safe_output = self._redact_dict(span.output_data)
         with self._conn:
             self._conn.execute(
@@ -162,7 +155,6 @@ class MissionTracer:
             )
 
     def finish_mission(self, status: str = "COMPLETED") -> MissionTrace:
-        """Conclude the mission trace and update aggregate statistics."""
         ended_at = datetime.now(UTC)
         trace = self.get_trace()
         trace.ended_at = ended_at
@@ -188,7 +180,6 @@ class MissionTracer:
         return trace
 
     def get_trace(self) -> MissionTrace:
-        """Assemble complete trace from database records."""
         cursor = self._conn.execute("SELECT * FROM traces WHERE mission_id = ?", (self.mission_id,))
         t_row = cursor.fetchone()
         obj = t_row["objective"] if t_row else self.objective
@@ -232,7 +223,6 @@ class MissionTracer:
         return trace
 
     def export_jsonl(self, output_path: Path | str) -> Path:
-        """Export all spans as newline-delimited JSON."""
         out = Path(output_path).resolve()
         out.parent.mkdir(parents=True, exist_ok=True)
         trace = self.get_trace()
