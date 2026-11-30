@@ -1,5 +1,3 @@
-"""Interactive pairing REPL session for developer pairing with AegisOS tools."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,8 +11,6 @@ from aegis_os.tools.registry import ToolRegistry
 
 
 class AegisChatSession:
-    """Terminal-based interactive pairing session."""
-
     def __init__(
         self,
         workspace_root: Path | str = ".",
@@ -35,7 +31,6 @@ class AegisChatSession:
         self.registry.register(GitDiffTool(self.workspace_root))
 
     def run_interactive_loop(self) -> int:
-        """Run the REPL pairing loop."""
         self.display.console.print(
             "\n[bold cyan]╔═══════════════════════════════════════════════════════════╗[/bold cyan]"
         )
