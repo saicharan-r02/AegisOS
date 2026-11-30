@@ -1,5 +1,3 @@
-"""Unit tests for Phase 9: Autonomy modes, GitHub integration, config validation, and MCP tools."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,8 +12,6 @@ from aegis_os.tools.registry import ToolRegistry
 
 
 class TestAutonomyModes:
-    """Validate behavior of human-in-the-loop gates across autonomy modes."""
-
     def test_plan_mode_signals_halt(self):
         controller = ModeController(mode=AutonomyMode.PLAN)
         assert controller.should_halt_after_plan() is True
@@ -41,8 +37,6 @@ class TestAutonomyModes:
 
 
 class TestGitHubIntegration:
-    """Validate GitHub issue URL extraction and comprehensive PR body generation."""
-
     def test_parse_issue_url(self):
         gh = GitHubIntegration()
         url = "https://github.com/saicharan-r02/AegisOS/issues/42"
@@ -119,8 +113,6 @@ class TestGitHubIntegration:
 
 
 class TestConfigValidation:
-    """Validate aegis.toml config file parsing and schema validation."""
-
     def test_validates_repo_aegis_toml(self):
         is_valid, msgs = validate_config_file("aegis.toml")
         assert is_valid is True
@@ -140,8 +132,6 @@ class TestConfigValidation:
 
 
 class TestMCPAndPlugins:
-    """Validate external MCP tool registration and security policy wrapping."""
-
     def test_mcp_tool_registration_and_execution(self):
         registry = ToolRegistry()
         policy = CommandPolicy()
@@ -159,7 +149,6 @@ class TestMCPAndPlugins:
         client.register_remote_tool(tool_def, mock_caller, registry)
         assert "external_calculator" in registry
 
-        # Call tool via registry
         res = registry.call("external_calculator", val=42)
         assert res.success is True
         assert "Result from external_calculator: 42" in res.output
