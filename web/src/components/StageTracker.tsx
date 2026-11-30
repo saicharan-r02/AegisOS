@@ -1,7 +1,6 @@
 import { PROGRESS_STEPS } from '../stages.ts'
 
 interface Props {
-  /** Current progress step, or null before the first run. */
   step: number | null
 }
 
