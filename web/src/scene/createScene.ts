@@ -65,7 +65,6 @@ function labelTexture(text: string): THREE.CanvasTexture {
   return texture
 }
 
-/** Release GPU resources of everything in the scene. */
 function disposeScene(scene: THREE.Scene): void {
   scene.traverse((object) => {
     if ('geometry' in object) (object.geometry as THREE.BufferGeometry).dispose()
@@ -79,10 +78,7 @@ function disposeScene(scene: THREE.Scene): void {
   })
 }
 
-/**
- * Animated background: a core with an orbit of four pipeline stages and a packet
- * travelling along it. Returns null when WebGL is unavailable.
- */
+/** Animated WebGL orbit scene; returns null when WebGL is unavailable. */
 export function createScene(canvas: HTMLCanvasElement): SceneController | null {
   let renderer: THREE.WebGLRenderer
   try {
