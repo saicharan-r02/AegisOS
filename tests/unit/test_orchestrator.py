@@ -13,8 +13,6 @@ from aegis_os.kernel.state_machine import MissionOrchestrator
 
 
 class TestMissionDAGTopologicalSort:
-    """Unit tests for topological sort on MissionDAG."""
-
     def test_linear_topological_sort(self) -> None:
         dag = MissionDAG()
         dag.add_node(DAGNode(node_id="A",role=AgentRole.CTO,task="Plan"))
@@ -58,8 +56,6 @@ class TestMissionDAGTopologicalSort:
 
 
 class TestMissionOrchestrator:
-    """End-to-end department orchestration tests."""
-
     @pytest.fixture
     def mock_cto(self) -> MagicMock:
         cto=MagicMock(spec=AegisCTO)
@@ -125,7 +121,6 @@ class TestMissionOrchestrator:
         return ops
 
     def test_clean_mission_flow(self,tmp_workspace,mock_cto,mock_dev,mock_qa,mock_sec,mock_ops) -> None:
-        """Test clean happy path without any verification failures."""
         orchestrator=MissionOrchestrator(
             workspace_root=tmp_workspace,
             cto=mock_cto,
@@ -156,8 +151,6 @@ class TestMissionOrchestrator:
         mock_ops.health_check.assert_called_once()
 
     def test_closed_loop_repair_qa_failure(self,tmp_workspace,mock_cto,mock_dev,mock_qa,mock_sec,mock_ops) -> None:
-        """Test that QA test failures trigger a repair cycle to AegisDev and pass on retry."""
-
         qa_failing=TestReport(
             passed=10,
             failed=1,
@@ -204,8 +197,6 @@ class TestMissionOrchestrator:
         assert mock_ops.health_check.call_count==1
 
     def test_closed_loop_repair_security_vulnerability(self,tmp_workspace,mock_cto,mock_dev,mock_qa,mock_sec,mock_ops) -> None:
-        """Test that security vulnerabilities trigger a repair cycle to AegisDev."""
-
         sec_failing=SecurityReport(
             audit_target="aegis_os/",
             findings=[
@@ -246,8 +237,6 @@ class TestMissionOrchestrator:
         assert summary.repair_history[0].resolved is True
 
     def test_max_repair_cycles_guard_fails_mission(self,tmp_workspace,mock_cto,mock_dev,mock_qa,mock_sec,mock_ops) -> None:
-        """Test that exceeding max_repair_cycles gracefully marks the mission as FAILED."""
-
         mock_qa.run_and_report.return_value = TestReport(
             passed=0,
             failed=3,
@@ -279,8 +268,6 @@ class TestMissionOrchestrator:
         mock_ops.health_check.assert_not_called()
 
     def test_topological_execution_dependency_order(self,tmp_workspace,mock_dev,mock_qa,mock_sec,mock_ops) -> None:
-        """Verify tasks execute strictly according to DAG dependency order, not list order."""
-
         cto=MagicMock(spec=AegisCTO)
         cto.role=AgentRole.CTO
         cto.plan_mission.return_value=MissionPlan(
@@ -322,8 +309,6 @@ class TestMissionOrchestrator:
         assert executed_tasks==["step_1","step_2","step_3"]
 
     def test_dag_cycle_fails_gracefully(self,tmp_workspace,mock_dev,mock_qa,mock_sec,mock_ops) -> None:
-        """Test that if the CTO produces a plan with circular dependencies, orchestrator fails cleanly."""
-
         cto=MagicMock(spec=AegisCTO)
         cto.role=AgentRole.CTO
 
