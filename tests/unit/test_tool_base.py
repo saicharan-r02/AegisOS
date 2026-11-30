@@ -4,12 +4,10 @@ from aegis_os.tools.base import BaseAegisTool, ToolResult
 
 
 class _AddArgs(BaseModel):
-    """Simple addition tool args — for testing validation."""
     a: int=Field(description="First integer.")
     b: int=Field(description="Second integer.")
 
 class _AddTool(BaseAegisTool):
-    """A trivial tool that adds two integers — tests happy path."""
     name="add"
     description="Add two integers."
     args_schema=_AddArgs
@@ -21,7 +19,6 @@ class _CrashingArgs(BaseModel):
     trigger: str=Field(description="Trigger string.")
 
 class _CrashingTool(BaseAegisTool):
-    """A tool that always raises an exception — tests zero-crash guarantee."""
     name="crashing_tool"
     description="A tool that always crashes."
     args_schema=_CrashingArgs
@@ -30,8 +27,6 @@ class _CrashingTool(BaseAegisTool):
         raise RuntimeError("Simulated unexpected internal tool failure!")
 
 class TestToolResult:
-    """ToolResult must correctly represent success and failure states."""
-
     def test_ok_factory_sets_success_true(self) -> None:
         result=ToolResult.ok(output="done")
         assert result.success is True
@@ -60,8 +55,6 @@ class TestToolResult:
 
 
 class TestBaseAegisToolValidation:
-    """Pydantic validation must catch malformed LLM arguments gracefully."""
-
     def test_valid_args_produce_success_result(self) -> None:
         tool=_AddTool()
         result=tool.run({"a":3,"b":4})
@@ -69,7 +62,6 @@ class TestBaseAegisToolValidation:
         assert result.output=="7"
 
     def test_missing_required_field_returns_fail(self) -> None:
-        """Missing field must return failure, not raise ValidationError."""
         tool=_AddTool()
         result=tool.run({"a":5})
         assert result.success is False
@@ -78,37 +70,30 @@ class TestBaseAegisToolValidation:
         assert "b" in result.error
 
     def test_wrong_type_returns_fail(self) -> None:
-        """Type mismatch (str instead of int) must return structured failure."""
         tool=_AddTool()
         result=tool.run({"a": "not-an-int","b": 4})
 
         assert isinstance(result,ToolResult)
 
     def test_empty_args_returns_fail(self) -> None:
-        """Empty args dict for a tool with required fields returns failure."""
         tool=_AddTool()
         result=tool.run({})
         assert result.success is False
         assert "ValidationError" in (result.error or "")
 
     def test_extra_args_are_ignored(self) -> None:
-        """Extra/unknown fields in args dict must not cause failures."""
         tool=_AddTool()
         result=tool.run({"a":1,"b":2,"unknown_extra_field": "ignored"})
         assert isinstance(result,ToolResult)
 
     def test_none_as_required_field_returns_fail(self) -> None:
-        """Passing None for a required non-Optional field must return failure."""
         tool=_AddTool()
         result=tool.run({"a":None,"b":2})
         assert isinstance(result,ToolResult)
         assert result.error is not None or result.success is True
 
 class TestZeroCrashGuarantee:
-    """Tools must NEVER raise exceptions to the calling agent loop."""
-
     def test_crashing_tool_returns_fail_not_exception(self) -> None:
-        """An exception in _execute() must be caught and returned as ToolResult.fail."""
         tool=_CrashingTool()
         result=tool.run({"trigger":"go"})
         assert result.success is False
@@ -117,7 +102,6 @@ class TestZeroCrashGuarantee:
         assert "Simulated unexpected" in (result.error or "")
 
     def test_crashing_tool_does_not_raise(self) -> None:
-        """The run() call must not propagate any exception under any circumstance."""
         tool=_CrashingTool()
 
         result=tool.run({"trigger":"crash"})
