@@ -14,8 +14,6 @@ from aegis_os.tools.base import ToolResult
 
 
 class TestStepRecord:
-    """StepRecord tests for state changes and duration metrics."""
-
     def test_step_record_creation(self) -> None:
         step=StepRecord(
             step_index=1,
@@ -58,8 +56,6 @@ class TestStepRecord:
         assert step.error=="Assertion failed"
 
 class TestAgentState:
-    """AgentState working memory and execution history tests."""
-
     def test_initial_state(self) -> None:
         state=AgentState(mission_goal="Build auth service")
         assert state.status==MissionStatus.PENDING
@@ -129,8 +125,6 @@ class TestAgentState:
         assert len(state.context_variables["data"])==3
 
 class TestMissionDAG:
-    """MissionDAG planning graph and cycle detection tests."""
-
     def test_valid_dag_topological_flow(self) -> None:
         dag=MissionDAG()
         dag.add_node(DAGNode(node_id="plan",role=AgentRole.CTO,task="Create Plan"))
