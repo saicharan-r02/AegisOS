@@ -1,4 +1,3 @@
-"""Reviewer + test-integrity gates are REAL (not hardcoded True) inside the adaptive mission loop."""
 from __future__ import annotations
 
 import subprocess
@@ -56,7 +55,6 @@ def _review(llm: MagicMock) -> ReviewReport:
     return AegisReviewer(llm=llm).review("obj", DIFF, CLEAN_QA, CLEAN_SEC)
 
 
-# ---------------------------------------------------------------- reviewer fails CLOSED
 def test_reviewer_does_not_approve_when_output_is_not_json():
     llm = _llm("Looks fine to me!", "Honestly it looks great.")
     report = _review(llm)
@@ -92,7 +90,6 @@ def test_reviewer_changes_requested_is_respected():
     assert report.decision == ReviewDecision.CHANGES_REQUESTED and not report.verdict_failed
 
 
-# ---------------------------------------------------------------- diff collection
 def test_collect_diff_contains_edits_and_new_uncommitted_files_but_not_secrets(repo: Path):
     base = current_commit(repo)
     (repo / "tests" / "test_math.py").write_text(TEST_FILE + "\ndef test_mul():\n    assert 2 * 2 == 4\n")
@@ -107,7 +104,6 @@ def test_collect_diff_without_base_commit_is_empty(tmp_path: Path):
     assert collect_diff(tmp_path, None) == ""
 
 
-# ---------------------------------------------------------------- full mission loop
 class FakeReviewer:
     def __init__(self, *reports: ReviewReport) -> None:
         self.reports = list(reports)
