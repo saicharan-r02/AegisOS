@@ -1,5 +1,3 @@
-"""PR Pilot engine for AegisOS: issue analysis, patch synthesis, and 10-step PR guide."""
-
 from __future__ import annotations
 
 import logging
@@ -14,7 +12,6 @@ from aegis_os.integrations.github import GitHubIntegration
 
 logger = logging.getLogger("aegis_os.pr_pilot")
 
-# Each execute run clones the target repo into WORKSPACES_DIR/pr-pilot-<owner>-<repo>-<issue>.
 WORKSPACES_DIR = Path("workspaces")
 WORKSPACE_PREFIX = "pr-pilot-"
 KEEP_WORKSPACES_ENV = "AEGIS_PR_PILOT_KEEP_WORKSPACES"
@@ -86,7 +83,6 @@ class PRPilotResult:
 
 
 def parse_github_issue_url(url: str) -> tuple[str, str, int] | None:
-    """Extract (owner, repo, number) from a GitHub issue or PR URL."""
     match = _GITHUB_ISSUE_OR_PR_RE.search((url or "").strip())
     if not match:
         return None
@@ -111,7 +107,6 @@ def build_pr_guide(
     branch: str,
     commit: str,
 ) -> list[PRPilotGuideStep]:
-    """Build the 10-step deterministic PR workflow guide matching PR Pilot."""
     base = f"https://github.com/{owner}/{repo}"
     me = sanitize_username(github_username)
     raw_steps = [
@@ -185,7 +180,6 @@ def build_analysis_prompt(
     issue_url: str,
     issue_text: str,
 ) -> str:
-    """Build the senior-maintainer analysis prompt matching PR Pilot."""
     return (
         "You are a senior open-source maintainer helping a contributor fix a GitHub issue.\n"
         f"Repository: {owner}/{repo}  Issue: #{issue_number} ({issue_url})\n\n"
@@ -208,7 +202,6 @@ def build_analysis_prompt(
 
 
 def extract_json_object(raw: str) -> dict[str, Any]:
-    """Extract a JSON object from raw LLM output (handling think tags, code fences, or Python dicts)."""
     import ast
     import json
 
@@ -216,10 +209,8 @@ def extract_json_object(raw: str) -> dict[str, Any]:
     if not text:
         raise ValueError("empty response")
 
-    # Strip <think>...</think> blocks emitted by reasoning models
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE).strip()
 
-    # Strip ```json ... ``` or ``` ... ``` fences
     fence_match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.DOTALL | re.IGNORECASE)
     if fence_match:
         text = fence_match.group(1).strip()
@@ -255,7 +246,6 @@ def _invoke_llm_for_analysis(
     provider: str = "nvidia",
     model: str | None = None,
 ) -> dict[str, Any]:
-    """Invoke AegisOS's configured LLM router/model and return parsed analysis JSON."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
     from aegis_os.kernel.llm import get_llm
@@ -302,10 +292,6 @@ def analyze_pr_issue(
     github_client: GitHubIntegration | None = None,
     llm_caller: Any | None = None,
 ) -> PRPilotResult:
-    """
-    Analyze a GitHub issue end-to-end using AegisOS's GitHub integration and LLM engine,
-    returning structured Analysis, Solution, deterministic 10-step PR Guide, and PR Text.
-    """
     parsed = parse_github_issue_url(issue_url)
     if not parsed:
         raise ValueError(
@@ -324,7 +310,7 @@ def analyze_pr_issue(
             if issue.comments:
                 parts.extend(["", "## Comments", *issue.comments])
             candidate_text = "\n".join(parts).strip()
-            # Only treat as fetched if GitHub API actually returned real content (not fallback)
+            # Treat as fetched only when GitHub returned real content, not fallback text.
             if not candidate_text.startswith(f"# Resolve issue #{issue_number} in {owner}/{repo}"):
                 text = candidate_text
                 fetched_from_github = True
@@ -391,13 +377,7 @@ def _keep_workspaces_setting() -> int:
 def prune_pr_pilot_workspaces(
     keep: int | None = None, finished: Path | None = None, now: float | None = None
 ) -> list[str]:
-    """Delete old ``workspaces/pr-pilot-*`` clones so repeated runs cannot fill the disk.
-
-    Keeps the newest ``keep`` clones (default: ``AEGIS_PR_PILOT_KEEP_WORKSPACES``, else 5).
-    Clones touched in the last 15 minutes are left alone because another run may still be
-    using them; ``finished`` is the caller's own completed clone and is always eligible.
-    Returns the names of the removed directories.
-    """
+    """Delete oldest clones past the retention cap while sparing live in-flight ones."""
     from aegis_os.workspace.repo_manager import _reset_dir
 
     keep_count = _keep_workspaces_setting() if keep is None else max(0, keep)
@@ -479,7 +459,7 @@ def execute_pr_pilot(
             applied = True
 
     if not applied:
-        # Targeted single-pass edit on existing affected files without blind search loops
+        # Fallback: edit affected files in one LLM pass without a blind search loop.
         candidates = [f for f in (affected_files or []) if (ws / f).is_file()]
         if candidates:
             llm = get_llm(role="DEV", max_tokens=8192)
