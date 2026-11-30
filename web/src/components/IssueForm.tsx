@@ -10,7 +10,6 @@ interface Props {
   onSubmit: (values: FormValues) => void
 }
 
-/** Subtle 3D tilt that follows the pointer over the card. */
 function tiltOnMove(event: PointerEvent<HTMLDivElement>) {
   const card = event.currentTarget
   const rect = card.getBoundingClientRect()
