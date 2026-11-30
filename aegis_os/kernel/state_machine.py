@@ -44,12 +44,6 @@ if TYPE_CHECKING:
 
 
 class StateMachine:
-    """
-    Deterministic state machine and execution coordinator.
-    Enforces the central rule: the LLM decides intent; the state machine
-    governs progression, isolation, budget enforcement, and rollbacks.
-    """
-
     def __init__(
         self,
         state: AgentState,
@@ -59,7 +53,7 @@ class StateMachine:
         self.state = state
         self.checkpoint_store = checkpoint_store
         self.event_bus = event_bus
-        # Optional operator hook: returns "RUNNING" | "PAUSED" | "CANCELLED" (checked before every step).
+        # Optional operator hook returning 'RUNNING' | 'PAUSED' | 'CANCELLED' per step.
         self.control_callback: Callable[[], str | None] | None = None
         self.max_pause_seconds: float = 3600.0
 
@@ -89,7 +83,6 @@ class StateMachine:
         self._persist()
 
     def transition_role(self, new_role: AgentRole) -> None:
-        """Shift active execution to a new autonomous agent role."""
         if self.state.is_terminal:
             raise InvalidTransitionError(
                 from_state=self.state.status.value,
@@ -116,10 +109,6 @@ class StateMachine:
         tool_name: str | None = None,
         tool_args: dict[str, Any] | None = None,
     ) -> StepRecord:
-        """
-        Allocate and initiate a new step in the mission.
-        Enforces execution budgets and stagnation limits before proceeding.
-        """
         self._honour_control_signal()
         if self.state.is_terminal:
             raise InvalidTransitionError(
@@ -154,7 +143,6 @@ class StateMachine:
         return step
 
     def _honour_control_signal(self) -> None:
-        """Cooperatively pause or cancel when the operator asks (Pause/Resume/Cancel buttons)."""
         if self.control_callback is None:
             return
         paused_since: float | None = None
@@ -185,9 +173,6 @@ class StateMachine:
         error: str | None = None,
         status: StepStatus | None = None,
     ) -> StepRecord:
-        """
-        Complete the currently running step and evaluate status outcomes.
-        """
         completed_step = self.state.complete_current_step(
             tool_result=tool_result, error=error, status=status
         )
@@ -435,13 +420,6 @@ class MissionOrchestrator:
         return self.dev
 
     def execute_mission(self, goal: str) -> MissionSummary:
-        """
-        Execute an end-to-end engineering mission through all department phases.
-        Args:
-            goal: High-level engineering objective.
-        Returns:
-            MissionSummary with final status,reports,and repair records.
-        """
         goal = redact_sensitive_text(goal)
         if self.strategy == "adaptive":
             from aegis_os.orchestration.adaptive import AdaptiveOrchestrator
