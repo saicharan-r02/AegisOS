@@ -25,12 +25,6 @@ class ReadFileArgs(BaseModel):
 
 
 class ReadFileTool(BaseAegisTool):
-    """
-    Read file contents with 1-indexed line numbers prefixed to each line.
-    Supports partial reads via start_line/end_line for large files.
-    Enforces path containment within the workspace root.
-    """
-
     name = "read_file"
     parallel_safe = True
     description = (
@@ -111,14 +105,6 @@ class WriteFileArgs(BaseModel):
 
 
 class WriteFileTool(BaseAegisTool):
-    """
-    Write content to a file atomically.
-
-    Uses a write-to-temp-then-rename strategy to prevent partial writes
-    from leaving the file in a corrupt state if the process is interrupted.
-    Enforces path containment within the workspace root.
-    """
-
     name = "write_file"
     description = (
         "Write or overwrite a file within the workspace with the provided content. "
@@ -163,7 +149,7 @@ class WriteFileTool(BaseAegisTool):
                     )
                 )
 
-        # Atomic write: write to a temp file, then rename
+        # Write to a temp file then rename so interrupted writes cannot corrupt target.
         temp_path = safe_path.with_suffix(safe_path.suffix + ".aegis_tmp")
         try:
             temp_path.write_text(args.content, encoding="utf-8")
@@ -211,11 +197,6 @@ class ListDirArgs(BaseModel):
 
 
 class ListDirTool(BaseAegisTool):
-    """
-    List directory contents with file sizes and type indicators.
-    Enforces path containment within the workspace root.
-    """
-
     name = "list_dir"
     parallel_safe = True
     description = (
@@ -278,15 +259,11 @@ class ListDirTool(BaseAegisTool):
 
 
 def _format_size(size_bytes: int) -> str:
-    """Human-readable file size."""
     for unit in ("B", "KB", "MB", "GB"):
         if size_bytes < 1024:
             return f"{size_bytes:.0f} {unit}"
         size_bytes //= 1024
     return f"{size_bytes:.0f} TB"
-
-
-# ── Surgical Replacement Tool ──────────────────────────────────────────────
 
 
 class ReplaceInFileArgs(BaseModel):
@@ -306,11 +283,6 @@ class ReplaceInFileArgs(BaseModel):
 
 
 class ReplaceInFileTool(BaseAegisTool):
-    """
-    Surgically replace targeted code snippets without rewriting entire files.
-    Ensures exact matches and atomic writing.
-    """
-
     name = "replace_in_file"
     description = (
         "Surgically replace matching content in a file without rewriting the whole file. "
@@ -407,8 +379,6 @@ class ReplaceInFileTool(BaseAegisTool):
         )
 
 
-# ── Codebase Reconnaissance & Search Tools ────────────────────────────────
-
 _IGNORED_DIRS = {
     ".git",
     ".venv",
@@ -431,10 +401,6 @@ class GrepSearchArgs(BaseModel):
 
 
 class GrepSearchTool(BaseAegisTool):
-    """
-    Search across workspace files for exact text or regex pattern matches.
-    """
-
     name = "grep_search"
     parallel_safe = True
     description = (
@@ -510,10 +476,6 @@ class FindFilesArgs(BaseModel):
 
 
 class FindFilesTool(BaseAegisTool):
-    """
-    Find files by glob pattern within the workspace.
-    """
-
     name = "find_files"
     parallel_safe = True
     description = (
