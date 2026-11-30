@@ -22,7 +22,6 @@ from aegis_os.tools.base import BaseAegisTool, ToolResult
 
 
 class MockChatModel(BaseChatModel):
-    """Deterministic mock LLM that yields responses from a predefined list."""
     responses: list[str]=Field(default_factory=list)
     call_count: int=Field(default=0)
 
@@ -96,8 +95,6 @@ class _NativeToolProvider:
         return 10
 
 class TestParseAgentResponse:
-    """Tests for extracting AgentIntent from varied LLM outputs."""
-
     def test_parse_clean_json_tool_action(self) -> None:
         raw='{"thought": "Need to add","action": "add","action_input": {"a": 2, "b": 3}}'
         intent=parse_agent_response(raw)
@@ -159,8 +156,6 @@ class TestParseAgentResponse:
         assert intent.is_finished is False
 
 class TestBaseAgentExecution:
-    """Tests for single ReAct step execution and autonomous multi-turn loops."""
-
     def test_tool_success_without_final_answer_is_not_task_completion(self) -> None:
         response = '{"thought": "calculate", "action": "add", "action_input": {"a": 2, "b": 3}}'
         sm = StateMachine(state=AgentState(mission_goal="Compute sum", status=MissionStatus.RUNNING))
