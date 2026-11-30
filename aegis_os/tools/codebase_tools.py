@@ -1,5 +1,3 @@
-"""Fast code outline and textual reference tools."""
-
 from __future__ import annotations
 
 import ast
@@ -17,8 +15,6 @@ class FileOutlineArgs(BaseModel):
 
 
 class FileOutlineTool(BaseAegisTool):
-    """List top-level class and function symbols without reading whole files."""
-
     name = "file_outline"
     description = "Show classes, functions, and line numbers in a source file."
     args_schema = FileOutlineArgs
@@ -72,8 +68,6 @@ class FindReferencesArgs(BaseModel):
 
 
 class FindReferencesTool(BaseAegisTool):
-    """Search source files for word-boundary references to a symbol."""
-
     name = "find_references"
     description = "Find source lines that reference a symbol, with file and line numbers."
     args_schema = FindReferencesArgs
