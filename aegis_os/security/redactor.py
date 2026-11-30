@@ -1,5 +1,3 @@
-"""Secret protection with combined regex and Shannon-entropy token detection."""
-
 from __future__ import annotations
 
 import math
@@ -8,8 +6,6 @@ from typing import ClassVar
 
 
 class SecretRedactor:
-    """Detects and redacts credentials, API keys, and high-entropy strings."""
-
     _PATTERNS: ClassVar[list[re.Pattern[str]]] = [
         # Generic API keys and tokens
         re.compile(
@@ -35,23 +31,19 @@ class SecretRedactor:
 
     @staticmethod
     def calculate_entropy(text: str) -> float:
-        """Calculate Shannon entropy for a given string."""
         if not text:
             return 0.0
         prob = [float(text.count(c)) / len(text) for c in set(text)]
         return -sum(p * math.log2(p) for p in prob)
 
     def redact(self, text: str) -> str:
-        """Redact known secret patterns and high-entropy secret tokens."""
         if not text:
             return text
 
         result = text
-        # 1. Regex redaction
         for pattern in self._PATTERNS:
             result = pattern.sub("[REDACTED_SECRET]", result)
 
-        # 2. Entropy-based token inspection for remaining unflagged words
         words = result.split()
         modified_words: list[str] = []
         for word in words:
