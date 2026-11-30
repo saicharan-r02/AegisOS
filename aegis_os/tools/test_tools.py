@@ -37,12 +37,6 @@ class PytestRunnerArgs(BaseModel):
 
 
 class PytestRunnerTool(BaseAegisTool):
-    """
-    Execute pytest programmatically and return structured pass/fail diagnostics.
-    Parses the test summary to extract pass count, failure count, error details,
-    and the names of failing tests for structured root-cause feedback to the agent.
-    """
-
     name = "run_pytest"
     description = (
         "Run the pytest test suite and return structured results including "
@@ -65,7 +59,6 @@ class PytestRunnerTool(BaseAegisTool):
         self.policy = policy or CommandPolicy()
 
     def _relative_target(self, target: str, cwd: Path) -> str:
-        """Turn an absolute path inside the workspace into a relative one (policy-safe, portable)."""
         try:
             candidate = Path(target)
             if candidate.is_absolute():
@@ -129,8 +122,7 @@ class PytestRunnerTool(BaseAegisTool):
             not result.timed_out
             and (result.exit_code == 5 or "no tests ran" in combined.lower() or "no tests collected" in combined.lower())
         )
-        # A zero-test run is not a successful verification, even if a wrapper
-        # accidentally reports exit code 0.
+        # Require passed > 0 so an empty suite returning exit code 0 never passes.
         all_passed = result.exit_code == 0 and passed > 0 and failed == 0 and errors == 0
         summary = f"Tests: {passed} passed, {failed} failed, {errors} errors."
         if no_tests_collected:
