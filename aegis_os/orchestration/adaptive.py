@@ -39,7 +39,6 @@ if TYPE_CHECKING:
 
 
 def _requires_ops_validation(root: Path, base_commit: str | None) -> bool:
-    """Run operations checks only when a mission diff can affect runtime/build/deployment."""
     if not base_commit:
         return True
     diff = collect_diff(root, base_commit, max_chars=60_000)
@@ -202,11 +201,6 @@ class AdaptiveOrchestrator:
         qa_report: Any,
         sec_report: Any,
     ) -> tuple[bool, str | None, bool]:
-        """Run the independent reviewer on everything changed since the mission began.
-
-        Returns ``(approved, details_for_repair_prompt, fatal)``. ``fatal`` means the reviewer
-        could not produce a verdict at all (so Dev cannot "repair" it) and the mission must stop.
-        """
         assert self.state_machine is not None
         context = self.state_machine.state.context_variables
         if not base_commit:
@@ -436,8 +430,7 @@ class AdaptiveOrchestrator:
                         task.error = None
                         task.result_summary = result_output[:300]
 
-            # Never proceed to verification/finalization when the plan was only partly
-            # executed (for example, when the supervisor loop hit its safety ceiling).
+            # Never finalize when the plan was only partly executed (e.g. loop limit reached).
             if not self.dynamic_plan.is_all_completed():
                 incomplete = [
                     f"{task.task_id}:{task.status.value}"
@@ -593,8 +586,7 @@ class AdaptiveOrchestrator:
         except Exception as exc:
             partial_reason = self.state_machine.state.context_variables.get("partial_result_reason")
             if not self.state_machine.state.is_terminal:
-                # Budget exhaustion must FAIL the mission permanently, never PAUSE it.
-                # Pausing on an exhausted budget creates an infinite pause→resume→blocked loop.
+                # Exhausted budgets must FAIL, never PAUSE (pausing creates a resume-blocked loop).
                 if partial_reason:
                     self.state_machine.fail_mission(
                         redact_sensitive_text(
