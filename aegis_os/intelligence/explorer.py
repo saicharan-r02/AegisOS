@@ -1,5 +1,3 @@
-"""Read-only Explorer sub-agent with fresh context for targeted codebase investigation."""
-
 from __future__ import annotations
 
 import uuid
@@ -46,8 +44,6 @@ CRITICAL RULES:
 
 
 class AegisExplorer(BaseAgent):
-    """Read-only autonomous codebase investigator operating in an isolated context."""
-
     def __init__(
         self,
         workspace_root: Path,
@@ -59,24 +55,20 @@ class AegisExplorer(BaseAgent):
         self.engine = engine or CodeSearchEngine(self.workspace_root)
 
         registry = ToolRegistry()
-        # Search & intelligence tools
         registry.register(SearchCodeTool(self.workspace_root, engine=self.engine))
         registry.register(FindDefinitionTool(self.workspace_root, engine=self.engine))
         registry.register(HybridFindReferencesTool(self.workspace_root, engine=self.engine))
         registry.register(GetRepoMapTool(self.workspace_root, engine=self.engine))
 
-        # Filesystem read-only tools
         registry.register(ReadFileTool(self.workspace_root))
         registry.register(ListDirTool(self.workspace_root))
         registry.register(FindFilesTool(self.workspace_root))
         registry.register(GrepSearchTool(self.workspace_root))
 
-        # Git read-only tools
         registry.register(GitStatusTool(self.workspace_root))
         registry.register(GitDiffTool(self.workspace_root))
         registry.register(GitLogTool(self.workspace_root))
 
-        # Fresh isolated state machine for sub-agent
         sub_state = AgentState(
             session_id=f"explorer-{uuid.uuid4().hex[:8]}",
             mission_goal="Codebase Investigation",
@@ -97,7 +89,6 @@ class AegisExplorer(BaseAgent):
         )
 
     def investigate(self, query: str, max_steps: int = 10) -> str:
-        """Run read-only ReAct investigation loop and return cited findings."""
         task_prompt = (
             f"Investigate the following inquiry across the codebase:\n"
             f"'{query}'\n\n"
@@ -105,11 +96,6 @@ class AegisExplorer(BaseAgent):
             f"Return a structured summary with exact file:line citations."
         )
         return self.run(task_prompt, max_iterations=max_steps)
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Sub-agent Delegation Tool (for Main Agent use)
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 class ExploreCodebaseArgs(BaseModel):
@@ -122,8 +108,6 @@ class ExploreCodebaseArgs(BaseModel):
 
 
 class ExploreCodebaseTool(BaseAegisTool):
-    """Delegate exploration to a read-only Explorer sub-agent with fresh context."""
-
     name = "explore_codebase"
     description = (
         "Spawn a read-only Explorer sub-agent with fresh context to investigate a question, "
