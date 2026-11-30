@@ -1,5 +1,3 @@
-"""Hybrid code search combining BM25 keyword retrieval and symbol index."""
-
 from __future__ import annotations
 
 import json
@@ -16,8 +14,6 @@ from aegis_os.tools.base import BaseAegisTool, ToolResult
 
 
 class CodeSearchEngine:
-    """Unified hybrid codebase search engine combining BM25 and symbol indexing."""
-
     _INDEXABLE_EXTENSIONS = {
         ".py",
         ".js",
@@ -92,7 +88,6 @@ class CodeSearchEngine:
             pass
 
     def build_or_update(self, force: bool = False) -> None:
-        """Scan workspace, chunk files, and update BM25 and symbol indices."""
         self.repo_map.scan_files()
 
         documents: dict[str, str] = {}
@@ -118,7 +113,6 @@ class CodeSearchEngine:
                         and rel_path in self.files_mtime
                         and self.files_mtime[rel_path] == mtime
                     ):
-                        # Re-use existing chunks for this file
                         for chunk_id, meta in self.chunks_meta.items():
                             if meta.get("file") == rel_path:
                                 documents[chunk_id] = meta.get("text", "")
@@ -165,7 +159,6 @@ class CodeSearchEngine:
         path_filter: str | None = None,
         top_k: int = 10,
     ) -> list[dict[str, Any]]:
-        """Search codebase for code snippets matching query using BM25 index."""
         self.build_or_update()
         raw_results = self.bm25.query(query, top_k=top_k * 3)
 
@@ -197,7 +190,6 @@ class CodeSearchEngine:
         return self.search_code(*args, **kwargs)
 
     def find_definition(self, symbol: str) -> list[dict[str, Any]]:
-        """Locate definition of a symbol (class, function, method, struct) across the repo."""
         self.repo_map.scan_files()
         results: list[dict[str, Any]] = []
 
@@ -223,7 +215,6 @@ class CodeSearchEngine:
                         }
                     )
 
-        # Sort exact matches first
         results.sort(key=lambda r: (r["name"] != query_name, r["file"], r["line"]))
         return results
 
@@ -233,7 +224,6 @@ class CodeSearchEngine:
         path_filter: str | None = None,
         max_results: int = 50,
     ) -> list[dict[str, Any]]:
-        """Find line references where symbol is used in source files."""
         pattern = re.compile(rf"\b{re.escape(symbol.strip())}\b")
         results: list[dict[str, Any]] = []
         clean_filter = path_filter.replace("\\", "/").lower() if path_filter else None
@@ -268,24 +258,17 @@ class CodeSearchEngine:
         return results
 
     def get_repo_map(self, focus_path: str | None = None, max_tokens: int = 1500) -> str:
-        """Render PageRank-ranked repository map within token budget."""
         rendered = self.repo_map.render_map(max_tokens=max_tokens)
         if not focus_path:
             return rendered
 
         clean_focus = focus_path.replace("\\", "/").lower()
-        # Filter lines to prioritize or highlight focus path
         lines = rendered.splitlines()
         focused_lines: list[str] = [lines[0], lines[1]] if len(lines) >= 2 else []
         for line in lines[2:]:
             if clean_focus in line.lower() or line.startswith("  -"):
                 focused_lines.append(line)
         return "\n".join(focused_lines) if len(focused_lines) > 2 else rendered
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Aegis Tool Definitions
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 class SearchCodeArgs(BaseModel):
@@ -301,8 +284,6 @@ class SearchCodeArgs(BaseModel):
 
 
 class SearchCodeTool(BaseAegisTool):
-    """BM25 code search across identifiers, comments, and strings."""
-
     name = "search_code"
     description = (
         "Search codebase using BM25 semantic/keyword index over code identifiers, "
@@ -349,8 +330,6 @@ class FindDefinitionArgs(BaseModel):
 
 
 class FindDefinitionTool(BaseAegisTool):
-    """Locate definitions of functions, classes, and types across the codebase."""
-
     name = "find_definition"
     description = "Find class, function, struct, or type definitions across the codebase with exact file and line numbers."
     args_schema = FindDefinitionArgs
@@ -391,8 +370,6 @@ class FindReferencesArgs(BaseModel):
 
 
 class HybridFindReferencesTool(BaseAegisTool):
-    """Find references to a symbol across the codebase."""
-
     name = "find_references"
     description = (
         "Find all references to a symbol across the codebase with exact file and line numbers."
@@ -439,8 +416,6 @@ class GetRepoMapArgs(BaseModel):
 
 
 class GetRepoMapTool(BaseAegisTool):
-    """Get a high-level PageRank-ranked symbol map of the codebase, fitted to a token budget."""
-
     name = "get_repo_map"
     description = (
         "Get a high-level PageRank-ranked symbol map of the codebase, fitted to a token budget."
