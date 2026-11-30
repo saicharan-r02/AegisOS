@@ -28,8 +28,6 @@ from aegis_os.kernel.state import (
 
 
 class TestCLIParser:
-    """Test CLI argument parsing for all subcommands."""
-
     def test_run_parser(self) -> None:
         parser=build_parser()
         args=parser.parse_args(["run","Build a feature","-w","/tmp","--max-repairs","5","--max-tokens","12000","--max-cost-usd","1.5"])
@@ -72,8 +70,6 @@ class TestCLIParser:
 
 
 class TestAegisDisplay:
-    """Test rich visual formatting components."""
-
     @pytest.fixture
     def string_console(self) -> tuple[Console,StringIO]:
         buf=StringIO()
@@ -264,8 +260,6 @@ class TestAegisDisplay:
 
 
 class TestCLISubcommands:
-    """Test CLI execution flows with mocks."""
-
     def test_main_help_returns_zero(self) -> None:
         exit_code=main([])
         assert exit_code==0
