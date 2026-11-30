@@ -1,13 +1,25 @@
+"""PR Pilot engine for AegisOS: issue analysis, patch synthesis, and 10-step PR guide."""
+
 from __future__ import annotations
 
 import logging
+import os
 import re
+import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from aegis_os.integrations.github import GitHubIntegration
 
 logger = logging.getLogger("aegis_os.pr_pilot")
+
+# Each execute run clones the target repo into WORKSPACES_DIR/pr-pilot-<owner>-<repo>-<issue>.
+WORKSPACES_DIR = Path("workspaces")
+WORKSPACE_PREFIX = "pr-pilot-"
+KEEP_WORKSPACES_ENV = "AEGIS_PR_PILOT_KEEP_WORKSPACES"
+DEFAULT_KEEP_WORKSPACES = 5
+IN_FLIGHT_GRACE_SECONDS = 15 * 60  # a clone touched this recently may still belong to a live run
 
 _GITHUB_ISSUE_OR_PR_RE = re.compile(
     r"https?://github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)/(?:issues|pull)/(?P<number>\d+)",
@@ -368,6 +380,57 @@ def analyze_pr_issue(
     )
 
 
+def _keep_workspaces_setting() -> int:
+    raw = os.getenv(KEEP_WORKSPACES_ENV, "").strip()
+    try:
+        return max(0, int(raw)) if raw else DEFAULT_KEEP_WORKSPACES
+    except ValueError:
+        return DEFAULT_KEEP_WORKSPACES
+
+
+def prune_pr_pilot_workspaces(
+    keep: int | None = None, finished: Path | None = None, now: float | None = None
+) -> list[str]:
+    """Delete old ``workspaces/pr-pilot-*`` clones so repeated runs cannot fill the disk.
+
+    Keeps the newest ``keep`` clones (default: ``AEGIS_PR_PILOT_KEEP_WORKSPACES``, else 5).
+    Clones touched in the last 15 minutes are left alone because another run may still be
+    using them; ``finished`` is the caller's own completed clone and is always eligible.
+    Returns the names of the removed directories.
+    """
+    from aegis_os.workspace.repo_manager import _reset_dir
+
+    keep_count = _keep_workspaces_setting() if keep is None else max(0, keep)
+    if not WORKSPACES_DIR.is_dir():
+        return []
+    clock = time.time() if now is None else now
+    own = finished.resolve() if finished is not None else None
+
+    clones: list[tuple[float, Path]] = []
+    for path in WORKSPACES_DIR.glob(f"{WORKSPACE_PREFIX}*"):
+        try:
+            if path.is_dir() and not path.is_symlink():
+                clones.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    clones.sort(key=lambda item: item[0], reverse=True)
+
+    removed: list[str] = []
+    for index, (modified, path) in enumerate(clones):
+        if index < keep_count:
+            continue
+        if path.resolve() != own and clock - modified < IN_FLIGHT_GRACE_SECONDS:
+            continue
+        try:
+            _reset_dir(path)
+            path.rmdir()
+        except OSError as exc:
+            logger.warning("Could not remove old PR Pilot workspace %s: %s", path.name, exc)
+            continue
+        removed.append(path.name)
+    return removed
+
+
 def execute_pr_pilot(
     issue_url: str,
     github_username: str = "",
@@ -379,25 +442,22 @@ def execute_pr_pilot(
     tests: str = "",
     summary: str = "",
     root_cause: str = "",
-    affected_files: list[str] | None = None) -> dict[str, Any]:
-
-    import os
+    affected_files: list[str] | None = None,
+) -> dict[str, Any]:
     import subprocess
-    from pathlib import Path
 
     from langchain_core.messages import HumanMessage, SystemMessage
 
     from aegis_os.kernel.llm import get_llm
     from aegis_os.kernel.providers import ProviderRouter
     from aegis_os.workspace.repo_manager import _reset_dir
-    parsed_issue = parse_github_issue_url(issue_url)
 
+    parsed_issue = parse_github_issue_url(issue_url)
     if parsed_issue is None:
         raise ValueError("A valid GitHub issue or pull request URL is required.")
-
     owner, repo, issue_num = parsed_issue
     branch_name = branch.strip() or slugify_branch(pr_title or f"fix-issue-{issue_num}", issue_num)
-    ws = Path("workspaces") / f"pr-pilot-{owner}-{repo}-{issue_num}"
+    ws = WORKSPACES_DIR / f"{WORKSPACE_PREFIX}{owner}-{repo}-{issue_num}"
     ws.parent.mkdir(parents=True, exist_ok=True)
     _reset_dir(ws)
 
@@ -419,6 +479,7 @@ def execute_pr_pilot(
             applied = True
 
     if not applied:
+        # Targeted single-pass edit on existing affected files without blind search loops
         candidates = [f for f in (affected_files or []) if (ws / f).is_file()]
         if candidates:
             llm = get_llm(role="DEV", max_tokens=8192)
@@ -435,15 +496,13 @@ def execute_pr_pilot(
                     f"Current `{rel}`:\n```\n{content}\n```"
                 )
                 messages = [
-                            SystemMessage(content="You are a precise code editor. Output only the updated file inside ``` fences."),
-                            HumanMessage(content=prompt)
-                            ]
-
+                    SystemMessage(content="You are a precise code editor. Output only the updated file inside ``` fences."),
+                    HumanMessage(content=prompt),
+                ]
                 if isinstance(llm, ProviderRouter):
                     response = llm.complete(messages).message
                 else:
                     response = llm.invoke(messages)
-
                 raw = str(getattr(response, "content", "") or "")
                 if "NO_CHANGES" not in raw and "```" in raw:
                     parts = raw.split("```")
@@ -491,7 +550,8 @@ def execute_pr_pilot(
     token = os.getenv("GITHUB_TOKEN", "").strip()
     if token and github_username:
         fork_remote = f"https://{token}@github.com/{github_username}/{repo}.git"
-        push = subprocess.run(["git", "push", "-u", fork_remote, branch_name, "--force-with-lease"], cwd=ws, capture_output=True, text=True)
+        # No `-u`: it would write this token-bearing URL into the clone's .git/config.
+        push = subprocess.run(["git", "push", fork_remote, branch_name, "--force-with-lease"], cwd=ws, capture_output=True, text=True)
         if push.returncode == 0:
             try:
                 from aegis_os.integrations.github import GitHubIntegration
