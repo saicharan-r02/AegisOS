@@ -1,9 +1,3 @@
-"""Compare test files in a workspace against the git commit a mission started from.
-
-This feeds the real data into ``HardInvariantEngine`` invariant 4 (test integrity)
-instead of a hardcoded ``True``. It only reads git state; it never modifies the repo.
-"""
-
 from __future__ import annotations
 
 import os
@@ -32,7 +26,6 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
 
 
 def current_commit(root: Path) -> str | None:
-    """Return the HEAD commit hash of ``root`` or None if it is not a git repo with commits."""
     result = _git(root, "rev-parse", "--verify", "HEAD")
     if result is None or result.returncode != 0:
         return None
@@ -50,11 +43,6 @@ def is_test_file(path: str) -> bool:
 def audit_test_changes(
     root: Path, base_commit: str | None, objective: str = ""
 ) -> tuple[bool, list[str]]:
-    """Return ``(passed, violations)`` for test files changed since ``base_commit``.
-
-    If git or the base commit is unavailable the audit cannot run, so it passes with
-    an explanatory note rather than blocking the mission.
-    """
     if not base_commit:
         return True, ["Test-integrity audit skipped: workspace has no git base commit."]
 
@@ -86,11 +74,6 @@ _MAX_UNTRACKED_FILE_BYTES = 40_000
 
 
 def collect_diff(root: Path, base_commit: str | None, max_chars: int = 60_000) -> str:
-    """Everything the mission changed since ``base_commit``: tracked edits AND new files.
-
-    ``git diff`` alone misses files Dev created but never committed, so those are appended
-    as synthetic "new file" hunks. Binary / oversized / secret-like files are skipped.
-    """
     if not base_commit:
         return ""
     tracked = _git(root, "diff", "--no-color", "--no-renames", base_commit, "--")
@@ -122,7 +105,6 @@ _DEFAULT_GITIGNORE = "__pycache__/\n*.pyc\n.pytest_cache/\n.aegis/\n.venv/\nvenv
 
 
 def _is_own_toplevel(root: Path) -> bool:
-    """True when ``root`` itself is the top of a git work tree (not merely inside another repo)."""
     top = _git(root, "rev-parse", "--show-toplevel")
     if top is None or top.returncode != 0 or not top.stdout.strip():
         return False
@@ -133,12 +115,6 @@ def _is_own_toplevel(root: Path) -> bool:
 
 
 def ensure_git_workspace(root: Path) -> tuple[bool, str]:
-    """Make ``root`` a git repository with a baseline commit so agents can use git tools.
-
-    Returns ``(ok, note)``. Existing repositories are left untouched. A folder that is only
-    *inside* some other repository gets its own nested repository, so mission diffs never
-    include unrelated files from the parent project.
-    """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     if _is_own_toplevel(root) and current_commit(root):
@@ -166,7 +142,6 @@ def ensure_git_workspace(root: Path) -> tuple[bool, str]:
 
 
 def changed_files(root: Path, base_commit: str | None) -> list[str]:
-    """Paths changed since ``base_commit`` (tracked edits plus new untracked files)."""
     names: list[str] = []
     if base_commit:
         tracked = _git(root, "diff", "--name-only", "--no-renames", base_commit, "--")
