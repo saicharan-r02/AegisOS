@@ -8,8 +8,6 @@ from aegis_os.kernel.state import AgentRole, MissionStatus
 
 
 class TestEventBus:
-    """EventBus pub/sub dispatch and safety tests."""
-
     def test_sync_event_subscription(self) -> None:
         bus=EventBus()
         received=[]
@@ -71,7 +69,6 @@ class TestEventBus:
         assert len(received)==0
 
     def test_async_event_subscription(self) -> None:
-        """Test async handler subscription using asyncio.run() — no plugin required."""
         import asyncio
         bus=EventBus()
         received=[]
