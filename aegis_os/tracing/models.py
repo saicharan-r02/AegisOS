@@ -1,5 +1,3 @@
-"""Data models for mission tracing, execution spans, and replay."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -10,8 +8,6 @@ from pydantic import BaseModel, Field
 
 
 class SpanType(str, Enum):
-    """Categorization of an execution span."""
-
     MISSION = "MISSION"
     AGENT_STEP = "AGENT_STEP"
     LLM_CALL = "LLM_CALL"
@@ -22,8 +18,6 @@ class SpanType(str, Enum):
 
 
 class SpanStatus(str, Enum):
-    """Execution status of a span."""
-
     PENDING = "PENDING"
     RUNNING = "RUNNING"
     SUCCESS = "SUCCESS"
@@ -31,8 +25,6 @@ class SpanStatus(str, Enum):
 
 
 class SpanRecord(BaseModel):
-    """Individual trace span capturing latency, tokens, cost, and redacted I/O."""
-
     span_id: str
     parent_span_id: str | None = None
     mission_id: str
@@ -59,7 +51,6 @@ class SpanRecord(BaseModel):
         tokens_out: int = 0,
         cost_usd: float = 0.0,
     ) -> None:
-        """Mark span as finished and compute duration."""
         self.ended_at = datetime.now(UTC)
         self.duration_ms = max(0.0, (self.ended_at - self.started_at).total_seconds() * 1000.0)
         self.status = status
@@ -76,8 +67,6 @@ class SpanRecord(BaseModel):
 
 
 class MissionTrace(BaseModel):
-    """Complete structured trace of a mission containing all nested spans."""
-
     mission_id: str
     objective: str
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -89,7 +78,6 @@ class MissionTrace(BaseModel):
     status: str = "COMPLETED"
 
     def aggregate_metrics(self) -> None:
-        """Compute aggregate metrics across all recorded spans."""
         self.total_tokens = sum(s.tokens_in + s.tokens_out for s in self.spans)
         self.total_cost_usd = sum(s.cost_usd for s in self.spans)
         if self.ended_at:
