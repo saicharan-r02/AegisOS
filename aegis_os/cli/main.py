@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import uvicorn
+from rich.markup import escape
 
 from aegis_os.agents.ops.agent import AegisOps
 from aegis_os.agents.qa.agent import AegisQA
@@ -26,7 +27,10 @@ from aegis_os.kernel.events import EventBus
 from aegis_os.kernel.state import MissionStatus
 from aegis_os.kernel.state_machine import MissionOrchestrator
 from aegis_os.memory.recorder import record_mission_episode
+from aegis_os.pr_pilot_store import get_run_store
 from aegis_os.verification.workspace_audit import ensure_git_workspace
+
+RUN_HISTORY_CHECK_SECONDS = 5  # longest the server start waits for the database check
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -585,6 +589,37 @@ def handle_doctor(args: argparse.Namespace, display: AegisDisplay) -> int:
     return doc.run_diagnostics()
 
 
+def _print_run_history_status(display: AegisDisplay) -> None:
+    """Show where PR Pilot runs are saved and whether that database is reachable.
+
+    The check runs in a helper thread and waits at most a few seconds, so an unreachable database
+    can never hold up starting the server.
+    """
+    lines: list[str] = []
+
+    def check() -> None:
+        try:
+            store = get_run_store()
+            store.recent(1)  # connects and creates the table on first start
+            lines.append(f"[dim]Run history   : {escape(store.describe())}[/dim]")
+        except Exception as exc:
+            lines.append(
+                f"[yellow]Run history   : unavailable ({escape(type(exc).__name__)}: {escape(str(exc))}). "
+                "PR Pilot still works, but runs will not be saved.[/yellow]"
+            )
+
+    worker = threading.Thread(target=check, name="run-history-check", daemon=True)
+    worker.start()
+    worker.join(RUN_HISTORY_CHECK_SECONDS)
+    if worker.is_alive():
+        display.console.print(
+            "[yellow]Run history   : the database is slow to answer. Starting anyway; "
+            "runs are saved in the background once it responds.[/yellow]"
+        )
+    else:
+        display.console.print(lines[0])
+
+
 def handle_server(args: argparse.Namespace, display: AegisDisplay) -> int:
     """Launch the FastAPI server."""
     db = Path(args.db_path)
@@ -598,6 +633,7 @@ def handle_server(args: argparse.Namespace, display: AegisDisplay) -> int:
         f"[bold green]PR Pilot UI[/bold green]       http://{args.host}:{args.port}/pr-pilot"
     )
     display.console.print(f"[dim]Checkpoint DB : {db.resolve()}[/dim]")
+    _print_run_history_status(display)
     display.console.print("[dim]Press Ctrl+C to stop.[/dim]\n")
 
     init_app(db)
