@@ -1,5 +1,3 @@
-"""Multi-language symbol extraction and graph-centrality ranked repository map."""
-
 from __future__ import annotations
 
 import ast
@@ -31,8 +29,6 @@ class FileSymbols:
 
 
 class SymbolExtractor:
-    """Extract definitions and import references across multiple languages."""
-
     @staticmethod
     def extract_python(content: str) -> tuple[list[Symbol], list[str]]:
         symbols: list[Symbol] = []
@@ -238,7 +234,6 @@ class SymbolExtractor:
 def compute_pagerank(
     graph: dict[str, list[str]], iterations: int = 20, damping: float = 0.85
 ) -> dict[str, float]:
-    """Compute PageRank centrality scores over an in-memory adjacency list."""
     nodes = list(graph.keys())
     if not nodes:
         return {}
@@ -263,8 +258,6 @@ def compute_pagerank(
 
 
 class RepoMap:
-    """Compact repository map with PageRank importance and incremental caching."""
-
     _IGNORED_DIRS = {
         ".git",
         ".aegis",
@@ -331,7 +324,6 @@ class RepoMap:
             pass
 
     def scan_files(self) -> None:
-        """Scan workspace files incrementally and update symbols cache."""
         for root, dirs, files in os.walk(str(self.workspace_root)):
             root_path = Path(root)
             dirs[:] = [d for d in dirs if d not in self._IGNORED_DIRS and not d.startswith(".")]
@@ -358,21 +350,18 @@ class RepoMap:
         self._save_cache()
 
     def build_import_graph(self) -> dict[str, list[str]]:
-        """Construct an adjacency graph of file -> imported files."""
         graph: dict[str, list[str]] = {f: [] for f in self.files_cache}
         file_keys = set(self.files_cache.keys())
 
         for rel_path, item in self.files_cache.items():
             for imp in item.imports:
                 clean_imp = imp.replace(".", "/").replace("\\", "/")
-                # Match against registered files
                 for other_file in file_keys:
                     if other_file != rel_path and clean_imp in other_file:
                         graph[rel_path].append(other_file)
         return graph
 
     def render_map(self, max_tokens: int = 1500) -> str:
-        """Render a compact repository outline ranked by centrality up to max_tokens."""
         self.scan_files()
         if not self.files_cache:
             return "No source files indexed."
@@ -380,7 +369,6 @@ class RepoMap:
         graph = self.build_import_graph()
         rankings = compute_pagerank(graph)
 
-        # Sort files by centrality score descending
         sorted_files = sorted(
             self.files_cache.keys(),
             key=lambda f: rankings.get(f, 0.0),
