@@ -1,5 +1,3 @@
-"""PR Pilot (React + Vite, built from web/) is the only web UI; the War Room dashboard stays removed."""
-
 from __future__ import annotations
 
 import re
@@ -23,7 +21,6 @@ def client(tmp_path: Path) -> TestClient:
 
 @pytest.fixture
 def built_ui(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Point the API at a fake `npm run build` output."""
     static_dir = tmp_path / "static"
     static_dir.mkdir()
     (static_dir / "index.html").write_text("<!doctype html><title>PR Pilot</title><div id=root></div>")
@@ -33,7 +30,6 @@ def built_ui(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def unbuilt_ui(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Point the API at a folder where the UI was never built."""
     monkeypatch.setattr(api, "_STATIC_DIR", tmp_path / "not-built")
 
 
