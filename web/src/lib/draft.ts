@@ -1,6 +1,5 @@
 import type { AnalyzeResponse, IssueContext } from '../types.ts'
 
-/** PR text shown to the user, with fallbacks for fields the server left empty. */
 export interface PrDraft {
   branch: string
   commit: string
