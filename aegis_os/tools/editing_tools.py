@@ -1,5 +1,3 @@
-"""Patch-based source editing with workspace checks and syntax diagnostics."""
-
 from __future__ import annotations
 
 import re
@@ -15,7 +13,6 @@ _HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 def apply_unified_diff(original: str, patch: str) -> str:
-    """Apply a single-file unified diff to text, rejecting any context mismatch."""
     source = original.splitlines(keepends=True)
     patch_lines = patch.splitlines(keepends=True)
     newline = "\r\n" if "\r\n" in original else "\n"
@@ -77,8 +74,6 @@ class ApplyPatchArgs(BaseModel):
 
 
 class ApplyPatchTool(BaseAegisTool):
-    """Apply a context-checked unified diff to one workspace file."""
-
     name = "apply_patch"
     description = (
         "Apply a unified diff to one workspace file; every context line must match exactly."
