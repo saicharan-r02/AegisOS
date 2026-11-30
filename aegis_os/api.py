@@ -56,7 +56,12 @@ from aegis_os.kernel.state import AgentState, MissionStatus, StepStatus
 from aegis_os.kernel.state_machine import MissionOrchestrator, StateMachine
 from aegis_os.memory.recorder import record_mission_episode
 from aegis_os.memory.store import MemoryStore
-from aegis_os.pr_pilot import analyze_pr_issue, execute_pr_pilot
+from aegis_os.pr_pilot import analyze_pr_issue, execute_pr_pilot, prune_pr_pilot_workspaces
+from aegis_os.pr_pilot_store import (
+    submit_analysis_save,
+    submit_execution_save,
+    wait_for_pending_saves,
+)
 from aegis_os.tracing.tracer import MissionTracer
 from aegis_os.verification.workspace_audit import (
     changed_files,
@@ -155,6 +160,7 @@ async def lifespan(app: FastAPI):
     _loop=asyncio.get_running_loop()
     yield
     _loop=None
+    await asyncio.to_thread(wait_for_pending_saves, 5.0)  # let in-flight run saves finish, briefly
     for ctrl in _mission_controls.values():
         if ctrl.get("status") in {"RUNNING","PAUSED"}:
             ctrl["status"] = "CANCELLED"
@@ -383,25 +389,23 @@ def _maybe_open_pull_request(
         if pr_url:
             state.context_variables["pr_url"] = pr_url
             store.save_checkpoint(state)
-
             bus = global_bus
             if bus is not None:
                 bus.publish(
-                        PROpenedEvent(
-                            session_id=state.session_id,
-                            pr_url=pr_url,
-                            branch=branch,
-                            owner=owner,
-                            repo=repo,
-                        )
+                    PROpenedEvent(
+                        session_id=state.session_id,
+                        pr_url=pr_url,
+                        branch=branch,
+                        owner=owner,
+                        repo=repo,
                     )
+                )
             else:
                 logger.warning("Event bus is not initialized; PR event was not published.")
-
             logger.info("Mission %s created Pull Request: %s", state.session_id, pr_url)
             return pr_url
     except Exception as exc:
-        logger.warning("Failed to automatically open PR for mission %s: %s", state.session_id    , exc)
+        logger.warning("Failed to automatically open PR for mission %s: %s", state.session_id, exc)
     return None
 
 
@@ -994,6 +998,20 @@ async def ingest_event(event_data: dict):
     return {"ok": True, "clients": len(_clients)}
 
 
+def _execute_and_prune(**kwargs: Any) -> dict[str, Any]:
+    """Run PR Pilot execute, then trim old clones so workspaces/ cannot grow without bound."""
+    try:
+        result = execute_pr_pilot(**kwargs)
+    except Exception:
+        prune_pr_pilot_workspaces()
+        raise
+    finished = Path(result["workspace_path"]) if result.get("workspace_path") else None
+    removed = prune_pr_pilot_workspaces(finished=finished)
+    if finished is not None and finished.name in removed:
+        result["workspace_path"] = "(removed after the run)"
+    return result
+
+
 @app.post("/api/pr-pilot/analyze", response_model=PRPilotAnalyzeResponse)
 async def pr_pilot_analyze(req: PRPilotAnalyzeRequest):
     """Run PR Pilot issue analysis, patch synthesis, and 10-step PR guide generation."""
@@ -1006,15 +1024,18 @@ async def pr_pilot_analyze(req: PRPilotAnalyzeRequest):
             provider=req.provider,
             model=req.model,
         )
-        return PRPilotAnalyzeResponse(**result.to_dict())
+        response = PRPilotAnalyzeResponse(**result.to_dict())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    submit_analysis_save(response.model_dump(mode="json"))  # non-blocking: own thread pool
+    return response
 
 @app.post("/api/pr-pilot/execute", response_model=PRPilotExecuteResponse)
 async def pr_pilot_execute(req: PRPilotExecuteRequest) -> PRPilotExecuteResponse:
+    request_data = req.model_dump()
     try:
         result = await asyncio.to_thread(
-            execute_pr_pilot,
+            _execute_and_prune,
             issue_url=req.issue_url,
             github_username=req.github_username,
             branch=req.branch,
@@ -1027,11 +1048,14 @@ async def pr_pilot_execute(req: PRPilotExecuteRequest) -> PRPilotExecuteResponse
             root_cause=req.root_cause,
             affected_files=req.affected_files,
         )
-        return PRPilotExecuteResponse(**result)
+        response = PRPilotExecuteResponse(**result)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
+        submit_execution_save(request_data, None, str(exc))
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    submit_execution_save(request_data, response.model_dump(mode="json"))
+    return response
 
 # Build output of the React + Vite app in web/ (`npm run build` writes here).
 _STATIC_DIR = Path(os.path.dirname(__file__)) / "static"
@@ -1054,10 +1078,13 @@ def serve_root() -> RedirectResponse:
     """PR Pilot is the only web interface, so the root URL lands on it."""
     return RedirectResponse(url="/pr-pilot")
 
+
+# Hashed JS/CSS bundles referenced by index.html. _UIAssets answers 404 (never 500) while the UI is not built.
 class _UIAssets(StaticFiles):
     """Serve the built UI bundles, answering 404 (never 500) while the UI is not built."""
 
     async def check_config(self) -> None:
         return None
+
 
 app.mount("/assets", _UIAssets(directory=_STATIC_DIR / "assets", check_dir=False), name="ui-assets")
