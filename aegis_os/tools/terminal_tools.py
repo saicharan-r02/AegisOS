@@ -35,12 +35,6 @@ class ExecuteCommandArgs(BaseModel):
 
 
 class ExecuteCommandTool(BaseAegisTool):
-    """
-    Execute a shell command inside the AegisOS subprocess sandbox.
-    Results include exit code, stdout, stderr, and timeout/truncation flags.
-    The tool never raises — all execution failures are encoded in ToolResult.
-    """
-
     name = "execute_command"
     description = (
         "Execute a shell command in the secure AegisOS sandbox. "
