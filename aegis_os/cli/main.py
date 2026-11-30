@@ -34,7 +34,6 @@ RUN_HISTORY_CHECK_SECONDS = 5  # longest the server start waits for the database
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Construct command-line parser with all subcommands."""
     parser = argparse.ArgumentParser(
         prog="aegis", description="AegisOS: Autonomous AI Engineering Organization CLI"
     )
@@ -264,7 +263,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def handle_run(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Execute autonomous closed-loop mission."""
     ws = Path(args.workspace).resolve()
     db = Path(args.db_path)
     if not db.parent.exists():
@@ -290,7 +288,7 @@ def handle_run(args: argparse.Namespace, display: AegisDisplay) -> int:
     telemetry_listener = display.create_telemetry_handler()
     bus.subscribe("*", telemetry_listener)
 
-    # HTTP bridge: forward events to the API server's live event stream if it's running
+    # Forward events to the API server if one is running.
     _server_url = "http://127.0.0.1:8000"
 
     def _http_bridge(event) -> None:
@@ -352,7 +350,6 @@ def handle_run(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_audit(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Execute security scan and ops sanity check."""
     ws = Path(args.workspace).resolve()
 
     display.console.print(
@@ -383,7 +380,6 @@ def handle_audit(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_test(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Execute QA test suite and display diagnostics."""
     ws = Path(args.workspace).resolve()
 
     display.console.print(
@@ -407,7 +403,6 @@ def handle_test(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_status(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """List missions or inspect step history."""
     db = Path(args.db_path)
     if not db.exists():
         display.console.print(f"[yellow]No checkpoint database found at '{db}'.[/yellow]")
@@ -433,7 +428,6 @@ def handle_status(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_rollback(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Revert mission to a prior checkpoint."""
     db = Path(args.db_path)
     if not db.exists():
         display.console.print(f"[red]Checkpoint database '{db}' does not exist.[/red]")
@@ -458,7 +452,6 @@ def handle_rollback(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_replay(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Replay historical mission step-by-step without LLM calls."""
     db = Path(args.db_path)
     if not db.exists():
         display.console.print(f"[red]Checkpoint database '{db}' does not exist.[/red]")
@@ -491,7 +484,6 @@ def handle_replay(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_rewind(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Interactive time-travel rewind to step N."""
     db = Path(args.db_path)
     if not db.exists():
         display.console.print(f"[red]Checkpoint database '{db}' does not exist.[/red]")
@@ -515,8 +507,6 @@ def handle_rewind(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_benchmark(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Execute AegisJudge benchmarks."""
-
     display.console.print("[bold cyan]Initializing AegisJudge Benchmarking Suite...[/bold cyan]")
 
     try:
@@ -553,7 +543,6 @@ def handle_benchmark(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_chat(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Launch interactive pairing session."""
     from aegis_os.cli.chat import AegisChatSession
 
     session = AegisChatSession(
@@ -563,7 +552,6 @@ def handle_chat(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_config(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Validate aegis.toml configuration file."""
     from aegis_os.config.validator import validate_config_file
 
     is_valid, messages = validate_config_file(args.config)
@@ -582,7 +570,6 @@ def handle_config(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_doctor(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Run system diagnostics."""
     from aegis_os.cli.doctor import AegisDoctor
 
     doc = AegisDoctor(workspace_root=args.workspace)
@@ -590,11 +577,6 @@ def handle_doctor(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def _print_run_history_status(display: AegisDisplay) -> None:
-    """Show where PR Pilot runs are saved and whether that database is reachable.
-
-    The check runs in a helper thread and waits at most a few seconds, so an unreachable database
-    can never hold up starting the server.
-    """
     lines: list[str] = []
 
     def check() -> None:
@@ -621,7 +603,6 @@ def _print_run_history_status(display: AegisDisplay) -> None:
 
 
 def handle_server(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Launch the FastAPI server."""
     db = Path(args.db_path)
     if not db.parent.exists():
         db.parent.mkdir(parents=True, exist_ok=True)
@@ -642,7 +623,6 @@ def handle_server(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def handle_pr_pilot(args: argparse.Namespace, display: AegisDisplay) -> int:
-    """Run PR Pilot analysis and print Analysis, Solution, PR Guide, and PR Text."""
     import json
 
     from aegis_os.pr_pilot import analyze_pr_issue
@@ -684,7 +664,6 @@ def handle_pr_pilot(args: argparse.Namespace, display: AegisDisplay) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI application entrypoint."""
     parser = build_parser()
     args = parser.parse_args(argv)
 
