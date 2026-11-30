@@ -11,6 +11,9 @@ langchain-openai>=0.1.0
 python-dotenv>=1.0.0
 rich>=13.7.0
 
+# Database (PostgreSQL for production run history; SQLite is built into Python)
+psycopg[binary]>=3.2
+
 # Testing
 pytest>=8.0.0
 pytest-asyncio>=0.23.0
