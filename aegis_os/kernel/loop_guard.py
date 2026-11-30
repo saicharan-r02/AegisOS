@@ -1,5 +1,3 @@
-"""Detect repeated tool actions and short oscillations in ReAct loops."""
-
 from __future__ import annotations
 
 import json
@@ -15,7 +13,7 @@ class LoopSignal:
 
 
 class LoopGuard:
-    """Detects repeated calls, A/B oscillation, and windows without progress."""
+    """Detects repeated tool calls, A/B oscillations, and progress stalls."""
 
     def __init__(self, repeat_limit: int = 2, oscillation_window: int = 4, escalation_after: int = 2) -> None:
         self.repeat_limit = max(2, repeat_limit)
