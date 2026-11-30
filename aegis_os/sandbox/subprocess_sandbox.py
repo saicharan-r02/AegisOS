@@ -18,11 +18,6 @@ _TRUNCATION_NOTICE = (
 
 
 def _kill_process_tree(pid: int) -> None:
-    """
-    Terminate the entire process tree rooted at `pid`.
-    On Windows, `taskkill /F /T` sends a SIGKILL-equivalent to the entire
-    child process tree. On POSIX, we kill the entire process group.
-    """
     try:
         if _IS_WINDOWS:
             subprocess.run(
@@ -41,11 +36,6 @@ def _kill_process_tree(pid: int) -> None:
 
 
 def _truncate_output(data: bytes, max_bytes: int) -> tuple[str, bool]:
-    """
-    Decode bytes and truncate to max_bytes if needed.
-    Returns:
-        (decoded_string,was_truncated)
-    """
     if len(data) > max_bytes:
         truncated = data[:max_bytes].decode("utf-8", errors="replace")
         return truncated + _TRUNCATION_NOTICE, True
@@ -53,29 +43,12 @@ def _truncate_output(data: bytes, max_bytes: int) -> tuple[str, bool]:
 
 
 class SubprocessSandbox(SandboxExecutor):
-    """
-    Tier-1 sandbox using Python subprocess with enforced quotas.
-    Suitable for local development where Docker is not required.
-    Provides: timeout-based process tree kill, output size limiting,
-    and structured result encoding (never raises on subprocess failure).
-    """
-
     def execute_command(
         self,
         command: str,
         cwd: Path | None = None,
         quota: ExecutionQuota | None = None,
     ) -> CommandResult:
-        """
-        Execute a shell command with full resource quota enforcement.
-        Args:
-            command: Shell command string (passed to shell=True on Windows,
-                     or split and run directly on POSIX).
-            cwd:     Working directory. If None, inherits from parent process.
-            quota:   Resource limits. Uses _DEFAULT_QUOTA if None.
-        Returns:
-            CommandResult — always returns, never raises from subprocess errors.
-        """
         active_quota = quota or _DEFAULT_QUOTA
         cwd_path = str(cwd) if cwd else None
 
