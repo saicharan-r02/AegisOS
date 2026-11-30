@@ -9,8 +9,6 @@ from aegis_os.tools.base import ToolResult
 
 
 class TestCheckpointStore:
-    """CheckpointStore persistence and rollback tests."""
-
     def test_database_initialization_and_wal_mode(self,tmp_workspace: Path) -> None:
         db_file=tmp_workspace / "state.db"
         store=CheckpointStore(db_path=db_file)
