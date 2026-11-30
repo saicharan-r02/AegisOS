@@ -1,5 +1,3 @@
-"""Verification and anti-gaming package for AegisOS."""
-
 from __future__ import annotations
 
 from aegis_os.verification.baseline import BaselineVerifier, TestBaseline
