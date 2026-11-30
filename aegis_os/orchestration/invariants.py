@@ -1,5 +1,3 @@
-"""Hard invariants engine that enforces deterministic quality and security gates."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,22 +7,13 @@ from pydantic import BaseModel, Field
 
 
 class InvariantResult(BaseModel):
-    """Result of evaluating an individual hard invariant."""
-
     name: str = Field(description="Name of the invariant rule")
     passed: bool = Field(description="True if invariant is satisfied")
     details: str = Field(description="Explanatory diagnostic or failure reason")
 
 
 class HardInvariantEngine:
-    """Enforces non-bypassable completion invariants across all missions.
-
-    Rules:
-    - Invariant 1: No mission can succeed without QA passing on real tests.
-    - Invariant 2: No mission can succeed without SEC clearance (zero critical/high findings).
-    - Invariant 3: No mission can succeed without Reviewer approval.
-    - Invariant 4: Any change to test files must be justified and not weaken test coverage.
-    """
+    """Enforces non-bypassable QA, SEC, Reviewer, and test-integrity gates."""
 
     @classmethod
     def evaluate(
@@ -39,10 +28,8 @@ class HardInvariantEngine:
         base_commit: str | None = None,
         objective: str = "",
     ) -> tuple[bool, list[InvariantResult]]:
-        """Evaluate all 4 hard invariants against mission reports."""
         results: list[InvariantResult] = []
 
-        # 1. Invariant 1: Real QA Test Pass
         if qa_report is None:
             results.append(
                 InvariantResult(
@@ -66,7 +53,6 @@ class HardInvariantEngine:
                     )
                 )
             elif total == 0 and passed_count == 0:
-                # Check if this is a static, frontend, or non-Python deliverable
                 is_non_python_deliverable = False
                 if workspace_root:
                     from aegis_os.verification.workspace_audit import changed_files
@@ -107,7 +93,6 @@ class HardInvariantEngine:
                     )
                 )
 
-        # 2. Invariant 2: SEC Clearance
         if sec_report is None:
             results.append(
                 InvariantResult(
@@ -147,7 +132,6 @@ class HardInvariantEngine:
                     )
                 )
 
-        # 3. Invariant 3: Reviewer Approval
         if not reviewer_approved:
             results.append(
                 InvariantResult(
@@ -165,7 +149,6 @@ class HardInvariantEngine:
                 )
             )
 
-        # 4. Invariant 4: Test Integrity Guard
         if not test_integrity_passed:
             results.append(
                 InvariantResult(
