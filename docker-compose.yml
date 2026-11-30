@@ -14,6 +14,8 @@ services:
       - NVIDIA_API_KEY=${NVIDIA_API_KEY:-}
       - NVIDIA_BASE_URL=${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - AEGIS_PR_PILOT_KEEP_WORKSPACES=${AEGIS_PR_PILOT_KEEP_WORKSPACES:-5}
       - AEGIS_API_TOKEN=${AEGIS_API_TOKEN:-}
     restart: unless-stopped
     command: ["aegis", "server", "--host", "0.0.0.0", "--port", "8000", "--db-path", "/app/.aegis/checkpoints.db"]
