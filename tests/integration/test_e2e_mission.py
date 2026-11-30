@@ -17,7 +17,6 @@ from aegis_os.kernel.state_machine import MissionOrchestrator
 
 @pytest.fixture
 def git_workspace(tmp_path:Path)->Path:
-    """Create a temporary initialized Git repository."""
     ws=tmp_path/"repo"
     ws.mkdir(parents=True,exist_ok=True)
 
@@ -33,20 +32,7 @@ def git_workspace(tmp_path:Path)->Path:
     return ws
 
 class TestE2EMissionLifecycle:
-    """Full end-to-end integration test of the autonomous engineering lifecycle."""
-
     def test_complete_mission_with_closed_loop_repair_and_git_audit(self,git_workspace:Path) -> None:
-        """
-        Verify an entire mission execution:
-        1. CTO produces structured MissionPlan.
-        2. Dev implements source file and tests, creating real Git commits.
-        3. QA catches an initial failure, triggering closed-loop repair.
-        4. Dev commits repair patch; QA verifies green.
-        5. Sec audits code and validates zero critical/high vulnerabilities.
-        6. Ops runs health check confirming importability.
-        7. StateMachine persists all steps into SQLite WAL CheckpointStore.
-        8. CheckpointStore rollbacks are validated.
-        """
         db_path=git_workspace/"checkpoints.db"
         store=CheckpointStore(db_path=db_path)
         bus=EventBus()

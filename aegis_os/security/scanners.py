@@ -1,5 +1,3 @@
-"""Run available local security scanners and normalize their JSON findings."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -45,8 +43,6 @@ class ScannerReport(BaseModel):
 
 
 class SecurityScannerRunner:
-    """Invoke installed scanners with fixed argv, timeout, and bounded output."""
-
     def __init__(
         self,
         workspace_root: Path,

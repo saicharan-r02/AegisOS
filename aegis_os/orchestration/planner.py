@@ -1,5 +1,3 @@
-"""Dynamic DAG-based plan representation with typed tasks and runtime re-planning."""
-
 from __future__ import annotations
 
 from enum import Enum
@@ -12,8 +10,6 @@ from aegis_os.kernel.state import AgentRole, DAGNode, MissionDAG
 
 
 class TaskStatus(str, Enum):
-    """Lifecycle state of an individual planned engineering task."""
-
     PENDING = "PENDING"
     READY = "READY"
     RUNNING = "RUNNING"
@@ -24,8 +20,6 @@ class TaskStatus(str, Enum):
 
 
 class PlanTask(BaseModel):
-    """A typed task in the dynamic mission DAG."""
-
     task_id: str = Field(description="Unique identifier e.g. T1, T2")
     title: str = Field(description="Short human-readable summary")
     description: str = Field(description="Detailed instructions and acceptance criteria")
@@ -59,8 +53,6 @@ class PlanTask(BaseModel):
 
 
 class DynamicPlan(BaseModel):
-    """Dynamic plan DAG supporting dependency resolution, parallel groupings, and re-planning."""
-
     goal: str = Field(description="High-level engineering mission goal")
     tasks: dict[str, PlanTask] = Field(
         default_factory=dict, description="Mapping of task_id to PlanTask"
@@ -68,16 +60,13 @@ class DynamicPlan(BaseModel):
     replan_count: int = Field(default=0, ge=0, description="Number of dynamic re-plans executed")
 
     def add_task(self, task: PlanTask) -> None:
-        """Register a task and validate that adding it does not create dependency cycles."""
         self.tasks[task.task_id] = task
-        # Verify DAG acyclicity
         self.to_dag()
 
     def get_task(self, task_id: str) -> PlanTask | None:
         return self.tasks.get(task_id)
 
     def to_dag(self) -> MissionDAG:
-        """Convert current tasks to a MissionDAG and validate topological order."""
         dag = MissionDAG()
         for task in self.tasks.values():
             dag.add_node(
@@ -92,12 +81,10 @@ class DynamicPlan(BaseModel):
             for dep in task.depends_on:
                 if dep in self.tasks:
                     dag.add_edge(from_node=dep, to_node=task.task_id)
-        # Check cycle detection
         dag.topological_sort()
         return dag
 
     def get_ready_tasks(self) -> list[PlanTask]:
-        """Return tasks whose dependencies are all COMPLETED and that are currently PENDING."""
         ready: list[PlanTask] = []
         for task in self.tasks.values():
             if task.status != TaskStatus.PENDING:
@@ -112,14 +99,11 @@ class DynamicPlan(BaseModel):
         return ready
 
     def get_parallel_groups(self) -> list[list[PlanTask]]:
-        """Identify sets of tasks that have no dependencies on each other and can run concurrently."""
         ready = self.get_ready_tasks()
         if not ready:
             return []
 
-        # Tasks that don't depend on each other can run in parallel
         groups: list[list[PlanTask]] = []
-        # Group by independent sets
         current_group: list[PlanTask] = []
         for task in ready:
             if not any(
@@ -140,7 +124,6 @@ class DynamicPlan(BaseModel):
         result_summary: str | None = None,
         error: str | None = None,
     ) -> None:
-        """Update task lifecycle status and recording details."""
         if task_id in self.tasks:
             task = self.tasks[task_id]
             task.status = status
@@ -154,7 +137,6 @@ class DynamicPlan(BaseModel):
         failed_task_id: str,
         replacement_tasks: list[PlanTask],
     ) -> None:
-        """Dynamically replace a failed task and reroute its dependents through the new subgraph."""
         if failed_task_id not in self.tasks:
             return
 
@@ -162,19 +144,15 @@ class DynamicPlan(BaseModel):
         failed_task.status = TaskStatus.SKIPPED
         failed_task.result_summary = f"Superseded by {[r.task_id for r in replacement_tasks]}"
 
-        # Find tasks that depended on failed_task
         dependent_task_ids = [
             t.task_id for t in self.tasks.values() if failed_task_id in t.depends_on
         ]
 
-        # Add replacement tasks
         for rep in replacement_tasks:
-            # If replacement has no depends_on, inherit failed task's dependencies
             if not rep.depends_on:
                 rep.depends_on = list(failed_task.depends_on)
             self.tasks[rep.task_id] = rep
 
-        # Reroute dependents to depend on the last replacement task
         if replacement_tasks:
             last_replacement_id = replacement_tasks[-1].task_id
             for dep_id in dependent_task_ids:
@@ -184,20 +162,17 @@ class DynamicPlan(BaseModel):
                 ]
 
         self.replan_count += 1
-        # Validate DAG consistency
         try:
             self.to_dag()
         except CycleDetectedError as exc:
             raise RuntimeError(f"Re-planning created an illegal cycle: {exc}") from exc
 
     def is_all_completed(self) -> bool:
-        """Return True if all tasks in the plan are COMPLETED or SKIPPED."""
         return all(
             t.status in (TaskStatus.COMPLETED, TaskStatus.SKIPPED) for t in self.tasks.values()
         )
 
     def to_summary_markdown(self) -> str:
-        """Render markdown summary of plan status."""
         lines = [f"### Dynamic Plan (Re-plans: {self.replan_count}):"]
         for t in self.tasks.values():
             icon = {

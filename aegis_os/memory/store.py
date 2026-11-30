@@ -1,5 +1,3 @@
-"""SQLite-backed episodic memory store with BM25 semantic retrieval and convention learning."""
-
 from __future__ import annotations
 
 import json
@@ -12,8 +10,6 @@ from aegis_os.memory.models import CodebaseConvention, EpisodicMemory
 
 
 class MemoryStore:
-    """Manages cross-mission episodic memory and learned conventions in SQLite."""
-
     def __init__(self, workspace_root: Path, db_path: Path | None = None) -> None:
         self.workspace_root = Path(workspace_root).resolve()
         self.db_path = (db_path or (self.workspace_root / ".aegis" / "memory.db")).resolve()
@@ -52,7 +48,6 @@ class MemoryStore:
             conn.commit()
 
     def record_episode(self, episode: EpisodicMemory) -> None:
-        """Persist mission memory snapshot."""
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 """
@@ -76,7 +71,6 @@ class MemoryStore:
             conn.commit()
 
     def get_all_episodes(self) -> list[EpisodicMemory]:
-        """Fetch all stored mission memories."""
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -106,7 +100,6 @@ class MemoryStore:
         return episodes
 
     def query_episodes(self, query: str, top_k: int = 3) -> list[EpisodicMemory]:
-        """Retrieve top_k most relevant past experiences using Okapi BM25."""
         all_eps = self.get_all_episodes()
         if not all_eps:
             return []
@@ -124,7 +117,6 @@ class MemoryStore:
         return [ep_by_id[doc_id] for doc_id, _ in scored if doc_id in ep_by_id]
 
     def record_convention(self, pattern: str, reason: str) -> CodebaseConvention:
-        """Register or reinforce a learned codebase convention."""
         rule_id = f"rule-{hash(pattern) & 0xFFFFFFFF:08x}"
         now = time.time()
 
@@ -158,7 +150,6 @@ class MemoryStore:
         return convention
 
     def get_conventions(self) -> list[CodebaseConvention]:
-        """Return all learned codebase conventions."""
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -180,7 +171,6 @@ class MemoryStore:
         return self.get_conventions()
 
     def _sync_conventions_file(self) -> None:
-        """Mirror conventions to .aegis/conventions.json for human inspection."""
         conventions = self.get_conventions()
         try:
             self.conventions_file.parent.mkdir(parents=True, exist_ok=True)
@@ -192,7 +182,6 @@ class MemoryStore:
             pass
 
     def format_memory_for_planning(self, goal: str) -> str:
-        """Format top relevant past experiences for the CTO planning prompt."""
         matches = self.query_episodes(goal, top_k=2)
         if not matches:
             return "No relevant past mission experiences found."
@@ -208,7 +197,6 @@ class MemoryStore:
         return "\n".join(lines)
 
     def format_conventions_for_dev(self) -> str:
-        """Format learned conventions into Developer system guidance."""
         conventions = self.get_conventions()
         if not conventions:
             return "No learned codebase conventions recorded yet."

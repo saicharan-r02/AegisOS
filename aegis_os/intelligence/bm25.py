@@ -1,5 +1,3 @@
-"""Pure-Python Okapi BM25 index with subtoken splitting for code search."""
-
 from __future__ import annotations
 
 import json
@@ -10,7 +8,6 @@ from pathlib import Path
 
 
 def tokenize_code(text: str) -> list[str]:
-    """Tokenize source code splitting identifiers, camelCase, and punctuation."""
     raw_tokens = re.findall(r"[A-Za-z0-9_]+", text)
     tokens: list[str] = []
     for token in raw_tokens:
@@ -28,8 +25,6 @@ def tokenize_code(text: str) -> list[str]:
 
 
 class BM25Index:
-    """Okapi BM25 retrieval index for codebases."""
-
     def __init__(self, k1: float = 1.5, b: float = 0.75) -> None:
         self.k1 = k1
         self.b = b
@@ -40,7 +35,6 @@ class BM25Index:
         self.doc_term_frequencies: dict[str, Counter[str]] = {}
 
     def add_documents(self, documents: dict[str, str]) -> None:
-        """Index a mapping of doc_id -> text content."""
         self.doc_lengths.clear()
         self.doc_term_frequencies.clear()
         self.term_doc_frequencies.clear()
@@ -60,7 +54,6 @@ class BM25Index:
         self.avg_doc_len = (total_length / self.doc_count) if self.doc_count > 0 else 0.0
 
     def query(self, query_text: str, top_k: int = 10) -> list[tuple[str, float]]:
-        """Return top_k matching doc_ids sorted by BM25 score descending."""
         if not self.doc_count:
             return []
 
@@ -93,7 +86,6 @@ class BM25Index:
         return ranked[:top_k]
 
     def save_cache(self, path: Path) -> None:
-        """Save index metadata to json."""
         path.parent.mkdir(parents=True, exist_ok=True)
         data = {
             "k1": self.k1,
@@ -108,7 +100,6 @@ class BM25Index:
 
     @classmethod
     def load_cache(cls, path: Path) -> BM25Index | None:
-        """Load index from cached json file."""
         if not path.is_file():
             return None
         try:

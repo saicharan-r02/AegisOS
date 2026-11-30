@@ -1,13 +1,3 @@
-"""Mission Control backend: REAL mission execution, live events, honest statistics.
-
-Design rules that fix the old stub server:
-  * ``POST /api/missions`` really runs the orchestrator in a background worker thread.
-  * Events published from worker threads are marshalled safely onto the asyncio loop.
-  * Pause / Resume / Cancel are honoured by the state machine before every step.
-  * Every number reported by the API comes from the checkpoint database.
-  * Missions killed by a server restart are marked FAILED instead of RUNNING forever.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -117,7 +107,6 @@ _RATE_LIMIT_WINDOW = 60.0
 _RATE_LIMIT_MAX_REQUESTS = 600
 _STALE_MISSION_SECONDS = 900
 def _publish_event(event_dict: dict[str, Any]) -> None:
-    """Buffer an event and fan it out to WebSocket clients. Safe to call from ANY thread."""
     global _event_counter
     with _event_lock:
         _event_counter += 1
@@ -139,7 +128,7 @@ def _safe_put(queue: asyncio.Queue[dict[str, Any]], item: dict[str, Any]) -> Non
     except asyncio.QueueFull:
         pass
 
-# Streamed LLM tokens arrive by the thousand; they drowned the useful events and the feed.
+# Streamed LLM tokens arrive by the thousand and would drown useful events.
 _NOISY_EVENTS = frozenset({"LLMTokenEvent"})
 
 
@@ -216,11 +205,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
 def reap_interrupted_missions(
     store: CheckpointStore, older_than_seconds: float = _STALE_MISSION_SECONDS
 ) -> int:
-    """Mark missions whose process died as FAILED instead of leaving them RUNNING forever.
-
-    Only missions that have not checkpointed for ``older_than_seconds`` are touched, so a mission
-    that is genuinely running in another process (``aegis run``) is never disturbed.
-    """
+    """Mark dead missions FAILED without disturbing active runs in other processes."""
     reaped = 0
     now = datetime.now(UTC)
     for row in store.list_missions():
@@ -265,12 +250,7 @@ def init_app(db_path: Path) -> None:
         logger.exception("Stale-mission cleanup failed")
 
 def resolve_workspace(raw: str | None, session_id: str | None = None) -> Path:
-    """Where the agents may work.
-
-    Blank or "." means a fresh, isolated folder ``workspaces/<mission-id>``, never AegisOS's own
-    source and never a folder shared with an earlier mission. An explicit path (an existing project)
-    is used as given.
-    """
+    """Use an isolated folder when blank or '.', else the explicit path."""
     isolated = Path.cwd() / "workspaces" / (session_id or "default")
     value = (raw or "").strip()
     if (
@@ -290,7 +270,6 @@ def resolve_workspace(raw: str | None, session_id: str | None = None) -> Path:
     return path
 
 def _build_orchestrator(**kwargs: Any) -> Any:
-    """Factory kept separate so tests can swap in a fake orchestrator."""
     return MissionOrchestrator(**kwargs)
 
 
@@ -412,7 +391,6 @@ def _maybe_open_pull_request(
 def _run_mission(
     state: AgentState, goal: str, workspace: Path, req: MissionLaunchRequest
 ) -> None:
-    """Worker-thread body. Uses its OWN database connection (SQLite connections are not shared)."""
     assert _db_path is not None
     session_id = state.session_id
     store = CheckpointStore(_db_path)
@@ -420,7 +398,7 @@ def _run_mission(
     try:
         machine = StateMachine(state=state, checkpoint_store=store, event_bus=global_bus)
         machine.control_callback = _control_signal(session_id)
-        machine._persist()  # visible in the registry immediately
+        machine._persist()
         orchestrator = _build_orchestrator(
             workspace_root=workspace,
             llm_provider=req.provider,
@@ -462,7 +440,6 @@ def _run_mission(
             ctrl["status"] = "FINISHED"
 
 
-# ----------------------------------------------------------------------------- REST
 @app.get("/api/missions", response_model=MissionListResponse)
 def get_missions():
     if not global_store:
@@ -491,7 +468,7 @@ def get_missions():
                 ),
             )
         )
-    return MissionListResponse(missions=response)  # newest first
+    return MissionListResponse(missions=response)
 
 
 @app.get("/api/stats", response_model=MissionStatsResponse)
@@ -503,13 +480,11 @@ def get_stats():
 
 @app.post("/api/missions", response_model=MissionControlActionResponse)
 async def launch_mission(req: MissionLaunchRequest):
-    """Start a REAL mission in a background worker thread."""
     if not global_store or _db_path is None:
         raise HTTPException(status_code=500, detail="Store not initialized")
     goal = req.goal.strip()
     session_id = str(uuid.uuid4())
 
-    # Detect if user passed a GitHub Issue URL
     target_issue_url = (req.issue_url or "").strip()
     target_repo = (req.repo_url or "").strip()
     raw_ws = (req.workspace or "").strip()
@@ -552,7 +527,6 @@ async def launch_mission(req: MissionLaunchRequest):
     if len(goal) > 4000:
         raise HTTPException(status_code=422, detail="Mission goal is too long (max 4000 characters).")
 
-    # Detect if user passed a repo URL either in repo_url or in workspace field
     if not target_repo and (
         any(raw_ws.lower().startswith(p) for p in ("http://", "https://", "git@", "ssh://"))
         or "github.com" in raw_ws.lower()
@@ -596,7 +570,7 @@ async def launch_mission(req: MissionLaunchRequest):
     if working_branch:
         state.context_variables["working_branch"] = working_branch
 
-    await asyncio.to_thread(global_store.save_checkpoint, state)  # visible in the registry NOW
+    await asyncio.to_thread(global_store.save_checkpoint, state)  # Persist before returning so the registry sees the mission immediately.
     _mission_controls[session_id] = {
         "status": "RUNNING",
         "workspace": str(workspace),
@@ -621,7 +595,6 @@ _ZIP_SKIP_DIRS = frozenset(
 
 
 def _locate_mission_workspace(session_id: str) -> Path | None:
-    """Isolated folder first (workspaces/<id>); otherwise the folder recorded for the mission."""
     for base in (Path(repo_manager.BASE_WORKSPACES_DIR), Path.cwd() / "workspaces"):
         isolated = base / session_id
         if isolated.is_dir():
@@ -646,7 +619,7 @@ def _zip_workspace(workspace: Path, session_id: str) -> Path:
             dirs[:] = [d for d in dirs if d not in _ZIP_SKIP_DIRS]
             for name in files:
                 if name.startswith(".env") or name.endswith((".pem", ".key", ".pyc")):
-                    continue  # never ship secrets or build junk
+                    continue
                 file_path = Path(root) / name
                 archive.write(file_path, file_path.relative_to(workspace))
     return zip_path
@@ -654,7 +627,6 @@ def _zip_workspace(workspace: Path, session_id: str) -> Path:
 
 @app.get("/api/missions/{session_id}/download")
 def download_mission_workspace(session_id: str):
-    """Download the project the agents built as a ZIP (no .git, no secrets, no caches)."""
     if not _SAFE_ID.match(session_id):
         raise HTTPException(status_code=400, detail="Invalid mission id.")
     workspace = _locate_mission_workspace(session_id)
@@ -678,7 +650,6 @@ def get_mission_steps(session_id: str):
 
 @app.get("/api/missions/{session_id}/trace")
 def get_mission_trace(session_id: str):
-    """Retrieve structured span execution trace for a mission."""
     trace_db = Path(".aegis/traces.db")
     tracer = MissionTracer(mission_id=session_id, db_path=trace_db)
     try:
@@ -690,7 +661,6 @@ def get_mission_trace(session_id: str):
 
 @app.get("/api/missions/{session_id}/diff", response_model=MissionDiffResponse)
 def get_mission_diff(session_id: str):
-    """The mission's own changes: everything that differs from the commit it started from."""
     state = global_store.load_latest_state(session_id) if global_store else None
     if state is None:
         raise HTTPException(status_code=404, detail="Mission not found")
@@ -716,7 +686,6 @@ def get_mission_diff(session_id: str):
 
 @app.get("/api/missions/{session_id}/acceptance", response_model=AcceptanceCriteriaResponse)
 def get_mission_acceptance(session_id: str):
-    """Evidence-based checklist. Never reports a pass that was not actually verified."""
     state = global_store.load_latest_state(session_id) if global_store else None
     if state is None:
         raise HTTPException(status_code=404, detail="Mission not found")
@@ -793,7 +762,6 @@ def _control(session_id: str, action: str, new_status: str, done: str) -> Missio
 
 
 def _resume_budget_block_reason(state: AgentState) -> str | None:
-    """Return why a mission cannot resume without changing its original hard limits."""
     if state.current_step_index >= state.max_steps:
         return f"Step budget exhausted ({state.current_step_index}/{state.max_steps} steps)."
     # Reserve one token so a mission exactly at its ceiling is also considered exhausted.
@@ -803,12 +771,10 @@ def _resume_budget_block_reason(state: AgentState) -> str | None:
 def _resume_persisted_mission(
     session_id: str, state: AgentState
 ) -> MissionControlActionResponse:
-    """Resume execution of a persisted/paused mission without silently enlarging budgets."""
     from aegis_os.kernel.llm import load_runtime_config
 
     runtime = load_runtime_config()
-    # Older checkpoints may already contain inflated limits from the former Resume handler.
-    # Clamp them to the currently configured hard ceiling before considering a resume.
+    # Clamp inflated limits persisted by older Resume handlers to current ceilings.
     state.max_tokens = min(state.max_tokens, runtime.max_tokens)
     if runtime.max_cost_usd is not None:
         state.max_cost_usd = (
@@ -855,7 +821,7 @@ def _resume_persisted_mission(
     state.context_variables.pop("failure_reason", None)
     state.context_variables.pop("partial_result_reason", None)
     state.context_variables.pop("approval_required_for_step", None)
-    # A resume continues under the original hard budget. Never add hidden token/step headroom.
+    # Keep the original hard budget on resume; never add hidden headroom.
 
     if global_store:
         global_store.save_checkpoint(state)
@@ -940,7 +906,6 @@ def cancel_mission(session_id: str):
 
 @app.get("/api/approvals", response_model=list[ApprovalItem])
 def list_approvals():
-    """List pending risky commands awaiting human sign-off."""
     return [item for item in _pending_approvals.values() if item.status == "PENDING"]
 
 
@@ -958,7 +923,6 @@ def act_on_approval(approval_id: str, req: ApprovalActionRequest):
 
 @app.get("/api/memory")
 def get_memory_records():
-    """Return stored episodic memories and learned conventions."""
     mem_store = MemoryStore(workspace_root=Path.cwd())
     return {
         "episodes": [e.model_dump(mode="json") for e in mem_store.get_all_episodes()],
@@ -968,7 +932,6 @@ def get_memory_records():
 
 @app.websocket("/api/events")
 async def websocket_events(websocket: WebSocket, last_event_id: int | None = Query(default=None)):
-    """Live event stream. One shared buffer, one queue per client, no leaked subscribers."""
     await websocket.accept()
     queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=2000)
     with _event_lock:
@@ -992,14 +955,12 @@ async def websocket_events(websocket: WebSocket, last_event_id: int | None = Que
 
 @app.post("/api/events/ingest")
 async def ingest_event(event_data: dict):
-    """Receive events from a separate CLI process (`aegis run`) and broadcast them."""
     event_data.setdefault("timestamp", datetime.now(UTC).isoformat())
     _publish_event(event_data)
     return {"ok": True, "clients": len(_clients)}
 
 
 def _execute_and_prune(**kwargs: Any) -> dict[str, Any]:
-    """Run PR Pilot execute, then trim old clones so workspaces/ cannot grow without bound."""
     try:
         result = execute_pr_pilot(**kwargs)
     except Exception:
@@ -1014,7 +975,6 @@ def _execute_and_prune(**kwargs: Any) -> dict[str, Any]:
 
 @app.post("/api/pr-pilot/analyze", response_model=PRPilotAnalyzeResponse)
 async def pr_pilot_analyze(req: PRPilotAnalyzeRequest):
-    """Run PR Pilot issue analysis, patch synthesis, and 10-step PR guide generation."""
     try:
         result = await asyncio.to_thread(
             analyze_pr_issue,
@@ -1027,7 +987,7 @@ async def pr_pilot_analyze(req: PRPilotAnalyzeRequest):
         response = PRPilotAnalyzeResponse(**result.to_dict())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    submit_analysis_save(response.model_dump(mode="json"))  # non-blocking: own thread pool
+    submit_analysis_save(response.model_dump(mode="json"))
     return response
 
 @app.post("/api/pr-pilot/execute", response_model=PRPilotExecuteResponse)
@@ -1057,13 +1017,11 @@ async def pr_pilot_execute(req: PRPilotExecuteRequest) -> PRPilotExecuteResponse
     submit_execution_save(request_data, response.model_dump(mode="json"))
     return response
 
-# Build output of the React + Vite app in web/ (`npm run build` writes here).
 _STATIC_DIR = Path(os.path.dirname(__file__)) / "static"
 
 
 @app.get("/pr-pilot")
 def serve_pr_pilot():
-    """Serve the PR Pilot single-page app built from web/."""
     index_file = _STATIC_DIR / "index.html"
     if not index_file.is_file():
         raise HTTPException(
@@ -1075,14 +1033,11 @@ def serve_pr_pilot():
 
 @app.get("/", include_in_schema=False)
 def serve_root() -> RedirectResponse:
-    """PR Pilot is the only web interface, so the root URL lands on it."""
     return RedirectResponse(url="/pr-pilot")
 
 
-# Hashed JS/CSS bundles referenced by index.html. _UIAssets answers 404 (never 500) while the UI is not built.
+# Return 404 instead of 500 while the built UI assets do not exist.
 class _UIAssets(StaticFiles):
-    """Serve the built UI bundles, answering 404 (never 500) while the UI is not built."""
-
     async def check_config(self) -> None:
         return None
 

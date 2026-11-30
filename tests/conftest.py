@@ -9,7 +9,6 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 @pytest.fixture
 def tmp_workspace(tmp_path: Path) -> Path:
-    """Create and return an empty workspace directory inside a temporary directory."""
     workspace=tmp_path/"workspace"
     workspace.mkdir()
     return workspace

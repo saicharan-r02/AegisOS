@@ -43,14 +43,7 @@ class SecurityReport(BaseModel):
 
 
 class AegisSec(BaseAgent):
-    """
-    Security Auditor Agent.
-    Responsibilities:
-    - Reads source files and applies OWASP vulnerability checklist.
-    - Uses AST grep to find dangerous patterns (eval, exec, shell=True).
-    - Produces a structured SecurityReport with severity and remediation.
-    RBAC: Strictly read-only. No write, no shell execution, no commits.
-    """
+    """Read-only OWASP security auditor; no write, shell, or commit access."""
 
     def __init__(
         self,
@@ -87,13 +80,6 @@ class AegisSec(BaseAgent):
         )
 
     def audit(self, target: str = ".") -> SecurityReport:
-        """
-        Audit the specified path and return a structured SecurityReport.
-        Args:
-            target: Directory or file to audit (relative to workspace).
-        Returns:
-            A validated SecurityReport Pydantic model.
-        """
         prompt = (
             f"Please perform a full security audit on '{target}' following OWASP "
             f"guidelines and produce a structured SecurityReport JSON as described "

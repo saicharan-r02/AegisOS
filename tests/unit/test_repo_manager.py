@@ -26,7 +26,6 @@ def test_create_workspace_zip_and_download(tmp_path, monkeypatch):
     session_id = "test-pkg-1"
     ws = prepare_workspace(session_id=session_id, repo_url=None)
 
-    # Add a sample project file
     sample_file = ws / "calculator.py"
     sample_file.write_text("def add(a, b): return a + b\n", encoding="utf-8")
 
@@ -34,13 +33,11 @@ def test_create_workspace_zip_and_download(tmp_path, monkeypatch):
     assert zip_path.exists()
     assert zip_path.suffix == ".zip"
 
-    # Verify zip content
     with zipfile.ZipFile(zip_path, "r") as zf:
         namelist = zf.namelist()
         assert "calculator.py" in namelist
         assert not any(n.startswith(".git") for n in namelist)
 
-    # Test download endpoint via test client
     client = TestClient(app)
     resp = client.get(f"/api/missions/{session_id}/download")
     assert resp.status_code == 200

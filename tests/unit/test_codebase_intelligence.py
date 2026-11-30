@@ -1,5 +1,3 @@
-"""Unit tests for Phase 3 Codebase Intelligence: Profiler, RepoMap, BM25, and Explorer."""
-
 from __future__ import annotations
 
 import json
@@ -49,7 +47,6 @@ dependencies = { fastapi = "^0.100" }
         assert "AEGIS.md" in profile.rules
         assert "Never use eval()" in profile.rules["AEGIS.md"]
 
-        # Verify caching
         cached_file = tmp_path / ".aegis" / "project.json"
         assert cached_file.is_file()
         cached_data = json.loads(cached_file.read_text(encoding="utf-8"))
@@ -136,11 +133,10 @@ func RunServer() {}
         }
         scores = compute_pagerank(graph)
         assert len(scores) == 3
-        # In this graph, c.py is imported by both a.py and b.py, so it should have highest rank
+        # c.py is imported by both a.py and b.py so it should rank highest.
         assert scores["c.py"] > scores["b.py"]
 
     def test_repo_map_budget_clipping(self, tmp_path: Path) -> None:
-        # Create multiple files with classes
         for i in range(15):
             f = tmp_path / f"module_{i}.py"
             f.write_text(f"class Class{i}:\n    def method_{i}(self):\n        pass\n", encoding="utf-8")
@@ -149,7 +145,6 @@ func RunServer() {}
         rendered = repo_map.render_map(max_tokens=200)
 
         assert "Repository Map" in rendered
-        # Verify token budget enforcement
         token_count = estimate_tokens(rendered)
         assert token_count <= 250  # Close to the 200 token budget
 
@@ -174,7 +169,6 @@ class TestBM25AndSearchEngine:
         assert len(results) > 0
         assert results[0][0] == "auth.py"
 
-        # Cache check
         cache_path = tmp_path / "bm25.json"
         index.save_cache(cache_path)
         loaded = BM25Index.load_cache(cache_path)
@@ -197,26 +191,22 @@ class PaymentProcessor:
 
         engine = CodeSearchEngine(tmp_path)
 
-        # 1. SearchCodeTool
         search_tool = SearchCodeTool(tmp_path, engine=engine)
         res = search_tool.run({"query": "process transaction"})
         assert res.success
         assert "payment.py" in res.output
         assert "PaymentProcessor" in res.output
 
-        # 2. FindDefinitionTool
         def_tool = FindDefinitionTool(tmp_path, engine=engine)
         def_res = def_tool.run({"symbol": "PaymentProcessor"})
         assert def_res.success
         assert "payment.py:2" in def_res.output
 
-        # 3. HybridFindReferencesTool
         ref_tool = HybridFindReferencesTool(tmp_path, engine=engine)
         ref_res = ref_tool.run({"symbol": "amount"})
         assert ref_res.success
         assert "payment.py" in ref_res.output
 
-        # 4. GetRepoMapTool
         map_tool = GetRepoMapTool(tmp_path, engine=engine)
         map_res = map_tool.run({"max_tokens": 500})
         assert map_res.success
@@ -232,14 +222,12 @@ class TestAegisExplorer:
         explorer = AegisExplorer(tmp_path, llm=mock_llm)
 
         assert explorer.role == AgentRole.EXPLORER
-        # Check tools are strictly read-only
         tool_names = set(explorer.tools.list_names())
         assert "read_file" in tool_names
         assert "search_code" in tool_names
         assert "find_definition" in tool_names
         assert "git_status" in tool_names
 
-        # Crucial: NO write/destructive tools allowed in Explorer
         assert "write_file" not in tool_names
         assert "apply_patch" not in tool_names
         assert "replace_in_file" not in tool_names
@@ -253,7 +241,6 @@ class TestAegisExplorer:
         mock_llm.max_completion_tokens = 0
         mock_llm.bind_tools.return_value = mock_llm
 
-        # Mock LLM returning final answer
         mock_response = MagicMock()
         mock_response.content = "Investigation complete: main() is defined at app.py:1."
         mock_response.tool_calls = []
@@ -267,12 +254,6 @@ class TestAegisExplorer:
 
 
 class TestPhase3BenchmarkSynthetic500Files:
-    """Benchmark Phase 3 against a 500+ file synthetic repository.
-
-    Verifies RepoMap fits in token budget, BM25 finds symbols across files,
-    and token consumption drops by >70% compared to brute-force file reading.
-    """
-
     def test_synthetic_repo_benchmark(self, tmp_path: Path) -> None:
         repo_dir = tmp_path / "synthetic_repo"
         repo_dir.mkdir()
@@ -280,7 +261,6 @@ class TestPhase3BenchmarkSynthetic500Files:
         total_files = 520
         total_tokens_all_files = 0
 
-        # Generate 520 files across 10 packages
         for i in range(total_files):
             pkg_dir = repo_dir / f"pkg_{i % 10}"
             pkg_dir.mkdir(exist_ok=True)
@@ -300,7 +280,6 @@ def helper_{i}() -> str:
     return "result_{i}"
 '''
             if i == 342:
-                # Target secret symbol to search
                 content += """
 def target_secret_token_validator(token: str) -> bool:
     \"\"\"Validate unique authentication security token.\"\"\"
@@ -309,7 +288,6 @@ def target_secret_token_validator(token: str) -> bool:
             file_path.write_text(content, encoding="utf-8")
             total_tokens_all_files += estimate_tokens(content)
 
-        # 1. Test RepoMap fits within 2000 token budget
         engine = CodeSearchEngine(repo_dir)
         repo_map_str = engine.get_repo_map(max_tokens=2000)
         repo_map_tokens = estimate_tokens(repo_map_str)
@@ -317,7 +295,6 @@ def target_secret_token_validator(token: str) -> bool:
         assert repo_map_tokens <= 2200
         assert "Repository Map" in repo_map_str
 
-        # 2. Test BM25 finds target symbol accurately across 500+ files
         search_tool = SearchCodeTool(repo_dir, engine=engine)
         search_result = search_tool.run({"query": "target_secret_token_validator", "top_k": 3})
 
@@ -325,7 +302,6 @@ def target_secret_token_validator(token: str) -> bool:
         assert "module_342.py" in search_result.output
         assert "AEGIS_V2_SECRET" in search_result.output
 
-        # 3. Test find_definition locates target function
         def_tool = FindDefinitionTool(repo_dir, engine=engine)
         def_result = def_tool.run({"symbol": "target_secret_token_validator"})
 
@@ -333,12 +309,10 @@ def target_secret_token_validator(token: str) -> bool:
         assert "module_342.py" in def_result.output
         assert "def target_secret_token_validator(token)" in def_result.output
 
-        # 4. Measure token efficiency: RepoMap + targeted retrieval vs brute force reading all files
         # Brute force = reading all 520 files
         targeted_tokens = repo_map_tokens + estimate_tokens(search_result.output) + estimate_tokens(def_result.output)
         token_savings_percent = (1.0 - (targeted_tokens / total_tokens_all_files)) * 100.0
 
-        # Requirement: "token consumption drops by >70% compared to brute-force file reading"
         assert token_savings_percent > 70.0, (
             f"Expected >70% token savings, got {token_savings_percent:.1f}% "
             f"(targeted={targeted_tokens}, brute_force={total_tokens_all_files})"

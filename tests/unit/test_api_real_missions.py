@@ -1,4 +1,3 @@
-"""The Mission Control API really runs, controls, records and honestly reports missions."""
 from __future__ import annotations
 
 import shutil
@@ -40,8 +39,6 @@ def _status(session_id: str) -> str | None:
 
 
 class FakeOrchestrator:
-    """Stands in for the LLM-driven orchestrator but uses the REAL state machine."""
-
     behaviour = staticmethod(lambda sm: None)
 
     def __init__(self, **kwargs):
@@ -105,7 +102,6 @@ def launch(client: TestClient, tmp_path: Path, goal: str = "Build a thing", **ex
     return res.json()["session_id"]
 
 
-# ------------------------------------------------------------------ launching really runs
 def test_launch_runs_the_orchestrator_and_persists_the_mission(client, tmp_path):
     FakeOrchestrator.behaviour = staticmethod(two_steps)
     session_id = launch(client, tmp_path)
@@ -161,7 +157,6 @@ def test_streamed_llm_tokens_never_reach_the_feed(client):
     assert [e for e in api._event_buffer if e["event_type"] == "LLMTokenEvent"] == []
 
 
-# ------------------------------------------------------------------ download the finished project
 def test_download_returns_the_project_without_secrets_or_git(client, tmp_path):
     ws = tmp_path / "workspaces" / "dl-mission-1"
     (ws / ".git").mkdir(parents=True)
@@ -186,7 +181,6 @@ def test_download_rejects_path_tricks_and_unknown_missions(client):
     assert client.get("/api/missions/does-not-exist/download").status_code == 404
 
 
-# ------------------------------------------------------------------ live events
 def test_events_from_the_worker_thread_reach_websocket_clients(client, tmp_path):
     FakeOrchestrator.behaviour = staticmethod(two_steps)
     session_id = launch(client, tmp_path)
@@ -209,7 +203,6 @@ def test_event_ids_are_unique_even_with_several_clients(client, tmp_path):
     assert ids == sorted(set(ids))  # no duplicates (the old code appended once per client)
 
 
-# ------------------------------------------------------------------ controls are real
 def test_cancel_really_stops_the_mission(client, tmp_path):
     FakeOrchestrator.behaviour = staticmethod(endless_steps)
     session_id = launch(client, tmp_path)
@@ -236,7 +229,6 @@ def test_pause_freezes_progress_and_resume_continues(client, tmp_path):
 
 
 def test_resume_persisted_paused_mission_after_server_restart(client, tmp_path):
-    """If server restarts while a mission is paused, resuming restarts execution from DB."""
     FakeOrchestrator.behaviour = staticmethod(endless_steps)
     session_id = launch(client, tmp_path)
     wait_for(lambda: _status(session_id) == "RUNNING")
@@ -294,7 +286,6 @@ def test_a_crashing_orchestrator_marks_the_mission_failed_not_running(client, tm
         store.close()
 
 
-# ------------------------------------------------------------------ memory + stats are real
 def test_finished_missions_are_recorded_in_memory(client, tmp_path):
     FakeOrchestrator.behaviour = staticmethod(two_steps)
     session_id = launch(client, tmp_path, goal="Remember me")
@@ -330,7 +321,6 @@ def test_mission_list_is_newest_first(client, tmp_path):
     assert client.get("/api/missions").json()["missions"][0]["session_id"] == second
 
 
-# ------------------------------------------------------------------ zombie cleanup
 def _persist_state(status: MissionStatus, *, minutes_old: float) -> str:
     store = CheckpointStore(api._db_path)
     state = AgentState(mission_goal="zombie", status=status)
@@ -358,7 +348,6 @@ def test_reaper_fails_stale_running_missions_but_not_fresh_ones(client):
         store.close()
 
 
-# ------------------------------------------------------------------ honest diff + acceptance
 def test_diff_shows_only_what_the_mission_changed(client, tmp_path):
     def write_a_file(sm: StateMachine) -> None:
         (tmp_path / "ws" / "hello.py").write_text("print('hi')\n")

@@ -1,14 +1,3 @@
-"""Persistence for PR Pilot runs.
-
-Every analyze and execute run is saved as one compact record. PostgreSQL is used when
-``DATABASE_URL`` is set (production, e.g. Neon); otherwise a local SQLite file keeps development
-zero-config. Cloned repositories are never stored here: they are temporary working copies that
-``aegis_os.pr_pilot.prune_pr_pilot_workspaces`` keeps bounded on disk.
-
-Saving is best-effort and happens in the background on a small dedicated thread pool. A database
-outage is logged and never fails or slows a PR Pilot request or any other page.
-"""
-
 from __future__ import annotations
 
 import json
@@ -40,8 +29,8 @@ CONNECT_TIMEOUT_SECONDS = 10
 STATEMENT_TIMEOUT_MS = 15_000  # PostgreSQL gives up on a stuck statement instead of waiting forever
 MAX_RECENT_LIMIT = 500
 
-# Saves run on their own small thread pool so a slow or unreachable database can never use up the
-# threads that serve other requests. When it falls behind, new saves are dropped, not queued forever.
+# Dedicated daemon pool isolates slow/hung databases from web request threads;
+# excess saves are dropped instead of queuing unboundedly.
 SAVE_WORKERS = 2
 MAX_PENDING_SAVES = 25
 
@@ -107,8 +96,6 @@ _SQLITE_SCHEMA = (
 
 @dataclass(frozen=True)
 class RunRecord:
-    """One PR Pilot run: either an issue analysis or an execute (clone, patch, commit, PR)."""
-
     kind: str  # "analyze" | "execute"
     issue_url: str
     owner: str
@@ -123,7 +110,6 @@ class RunRecord:
 
     @classmethod
     def from_analysis(cls, response: dict[str, Any]) -> RunRecord:
-        """Build a record from the analyze response (``PRPilotAnalyzeResponse`` as a dict)."""
         return cls(
             kind="analyze",
             issue_url=response["issue_url"],
@@ -140,7 +126,6 @@ class RunRecord:
     def from_execution(
         cls, request: dict[str, Any], result: dict[str, Any] | None, error: str = ""
     ) -> RunRecord:
-        """Build a record from an execute request and its result, or from the error that stopped it."""
         parsed = parse_github_issue_url(request["issue_url"])
         if parsed is None:
             raise ValueError(f"Not a GitHub issue or PR URL: {request['issue_url']!r}")
@@ -162,22 +147,19 @@ class RunRecord:
 
 
 class RunStore(Protocol):
-    """Where PR Pilot runs are saved."""
-
     backend: str
 
     def describe(self) -> str:
-        """Human-readable location, safe to log (never contains credentials)."""
+        ...
 
     def record(self, run: RunRecord) -> str:
-        """Save a run and return its id."""
+        ...
 
     def recent(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Return the newest runs first."""
+        ...
 
 
 def _clean(value: Any) -> Any:
-    """Make a value safe for both SQLite and PostgreSQL JSONB and cap oversized text."""
     if isinstance(value, str):
         text = value.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
         if len(text) > MAX_TEXT_CHARS:
@@ -191,8 +173,6 @@ def _clean(value: Any) -> Any:
 
 
 class _SqlRunStore:
-    """Shared SQL logic; subclasses supply the connection, placeholders and schema."""
-
     backend = ""
     _placeholder = "?"
     _json_placeholder = "?"
@@ -210,15 +190,10 @@ class _SqlRunStore:
         raise NotImplementedError
 
     def _prepare(self, conn: Any) -> None:
-        """Hook run on each new connection, inside its transaction."""
+        pass
 
     @contextmanager
     def _connection(self) -> Iterator[Any]:
-        """Short-lived connection: commit on success, roll back on error, always close.
-
-        Opening one per call suits serverless Postgres that scales to zero (Neon) and the
-        low write volume here; a dropped idle connection can never be reused by mistake.
-        """
         conn = self._open()
         try:
             self._prepare(conn)
@@ -292,8 +267,6 @@ class _SqlRunStore:
 
 
 class SqliteRunStore(_SqlRunStore):
-    """Local file database. The default when ``DATABASE_URL`` is not set."""
-
     backend = "sqlite"
     _explicit_timestamp = True
     _schema = _SQLITE_SCHEMA
@@ -313,8 +286,6 @@ class SqliteRunStore(_SqlRunStore):
 
 
 class PostgresRunStore(_SqlRunStore):
-    """PostgreSQL (Neon, Render, Supabase, self-hosted) through psycopg 3."""
-
     backend = "postgresql"
     _placeholder = "%s"
     _json_placeholder = "%s::jsonb"
@@ -337,8 +308,7 @@ class PostgresRunStore(_SqlRunStore):
         return f"PostgreSQL {parts.hostname}{port}/{parts.path.lstrip('/')}"
 
     def _prepare(self, conn: Any) -> None:
-        # SET LOCAL lasts for this transaction only, so it also works through Neon's pooled
-        # (PgBouncer transaction-mode) connection string, which rejects startup "options".
+        # SET LOCAL lasts only this transaction so it works with PgBouncer/Neon poolers.
         conn.execute(f"SET LOCAL statement_timeout = {int(STATEMENT_TIMEOUT_MS)}")
 
     def _open(self) -> Any:
@@ -351,7 +321,6 @@ class PostgresRunStore(_SqlRunStore):
 
 
 def _sqlite_path_from_url(url: str) -> str:
-    """``sqlite:///relative.db`` is relative, ``sqlite:////absolute/path.db`` is absolute."""
     prefix = "sqlite:///"
     path = url[len(prefix) :] if url.lower().startswith(prefix) else ""
     if not path:
@@ -360,7 +329,6 @@ def _sqlite_path_from_url(url: str) -> str:
 
 
 def build_run_store() -> RunStore:
-    """Pick the backend from the environment: PostgreSQL, a sqlite:/// URL, or the default file."""
     url = os.getenv(DATABASE_URL_ENV, "").strip()
     if not url:
         return SqliteRunStore(os.getenv(SQLITE_PATH_ENV) or DEFAULT_SQLITE_PATH)
@@ -379,7 +347,6 @@ _store_lock = threading.Lock()
 
 
 def get_run_store() -> RunStore:
-    """Return the process-wide store, creating it on first use."""
     global _store
     with _store_lock:
         if _store is None:
@@ -389,7 +356,6 @@ def get_run_store() -> RunStore:
 
 
 def reset_run_store() -> None:
-    """Forget the cached store so the next use re-reads the environment (tests, config reload)."""
     global _store
     with _store_lock:
         _store = None
@@ -403,25 +369,16 @@ def _save(build: Callable[[], RunRecord]) -> None:
 
 
 def save_analysis(response: dict[str, Any]) -> None:
-    """Save an analyze response."""
     _save(lambda: RunRecord.from_analysis(response))
 
 
 def save_execution(
     request: dict[str, Any], result: dict[str, Any] | None, error: str = ""
 ) -> None:
-    """Save an execute request with its result, or with the error that stopped it."""
     _save(lambda: RunRecord.from_execution(request, result, error))
 
 
 class _SaveQueue:
-    """A tiny fixed-size worker pool that never blocks the code that hands it work.
-
-    It is deliberately separate from the web server's own thread pool: if the database hangs,
-    only these few daemon threads wait on it. Everything beyond ``max_pending`` is dropped with a
-    warning, so memory and threads stay bounded however long the outage lasts.
-    """
-
     def __init__(self, workers: int, max_pending: int) -> None:
         self._workers = workers
         self._max_pending = max_pending
@@ -431,7 +388,6 @@ class _SaveQueue:
         self._started = False
 
     def submit(self, job: Callable[[], None]) -> bool:
-        """Queue ``job`` and return at once. Returns False (job dropped) when too many are waiting."""
         with self._cond:
             if self._outstanding >= self._max_pending:
                 return False
@@ -446,7 +402,6 @@ class _SaveQueue:
         return True
 
     def wait(self, timeout: float) -> bool:
-        """Wait up to ``timeout`` seconds for queued saves to finish (tests, graceful shutdown)."""
         with self._cond:
             return self._cond.wait_for(lambda: self._outstanding == 0, timeout)
 
@@ -475,17 +430,14 @@ def _enqueue(job: Callable[[], None]) -> None:
 
 
 def submit_analysis_save(response: dict[str, Any]) -> None:
-    """Save an analyze response in the background. Returns immediately and never raises."""
     _enqueue(lambda: save_analysis(response))
 
 
 def submit_execution_save(
     request: dict[str, Any], result: dict[str, Any] | None, error: str = ""
 ) -> None:
-    """Save an execute request in the background. Returns immediately and never raises."""
     _enqueue(lambda: save_execution(request, result, error))
 
 
 def wait_for_pending_saves(timeout: float = 5.0) -> bool:
-    """Wait for background saves to finish; True when none are left."""
     return _save_queue.wait(timeout)

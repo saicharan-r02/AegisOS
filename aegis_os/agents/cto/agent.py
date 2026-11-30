@@ -32,14 +32,7 @@ class MissionPlan(BaseModel):
     risk_flags: list[str] = Field(default_factory=list)
 
 class AegisCTO(BaseAgent):
-    """
-    Chief Technology Officer agent.
-
-    - Breaks a big engineering goal down into a MissionPlan.
-    - Assigns each task to the right department agent.
-    - Flags risks and dependencies between tasks.
-    - Only gets read-only tools (no write access, by design).
-    """
+    """Read-only CTO agent that decomposes goals into a MissionPlan."""
     def __init__(
         self,
         workspace_root: Path | None = None,
@@ -62,13 +55,7 @@ class AegisCTO(BaseAgent):
         self.workspace_root=ws_root
 
     def plan_mission(self,goal: str) -> MissionPlan:
-        """
-        Turn a goal into a MissionPlan.
-
-        First runs the normal ReAct session and tries to parse its output.
-        Some reasoning models talk before they give JSON, so if parsing
-        fails we retry twice with stricter prompts.
-        """
+        """Plan a mission, retrying with stricter prompts when prose hides JSON."""
         prompt = (
             "Please analyze the following engineering goal and produce a structured "
             "Keep the plan compact (1-2 tasks max for focused bug fixes; combine code fix and test update into one task when in the same repo). "
@@ -127,13 +114,6 @@ class AegisCTO(BaseAgent):
         return str(getattr(response, "content", str(response)))
 
     def _parse_mission_plan(self, raw: str) -> MissionPlan:
-        """
-        Find a MissionPlan JSON in the agent's output and validate it.
-
-        Looks in ```json fenced blocks first, then scans the whole text for
-        any '{' that starts a JSON object containing "tasks". raw_decode lets
-        us ignore whatever text comes after the JSON.
-        """
         for match in re.finditer(r"```(?:json)?\s*(.*?)\s*```", raw, re.DOTALL):
             candidate = match.group(1).strip()
             if not candidate.startswith("{"):

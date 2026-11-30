@@ -1,5 +1,3 @@
-"""Unit tests for Phase 4: Dynamic Planning, Failure Ledger, Worktree Isolation, and Hard Invariants."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -29,12 +27,10 @@ class TestDynamicPlan:
         plan.add_task(t2)
         plan.add_task(t3)
 
-        # Initially, T1 and T2 have no dependencies and are ready
         ready = plan.get_ready_tasks()
         ready_ids = {t.task_id for t in ready}
         assert ready_ids == {"T1", "T2"}
 
-        # Check parallel grouping: T1 and T2 can run concurrently
         groups = plan.get_parallel_groups()
         assert len(groups) >= 1
         assert any(len(g) == 2 for g in groups)
@@ -57,10 +53,8 @@ class TestDynamicPlan:
         plan.add_task(t1)
         plan.add_task(t2)
 
-        # T1 fails (e.g. docker daemon unavailable)
         plan.mark_task("T1", TaskStatus.FAILED, error="Docker socket missing")
 
-        # Re-plan: substitute T1 with T1-alt (local binary runner)
         alt_task = PlanTask(
             task_id="T1-alt",
             title="Local process build",
@@ -70,11 +64,9 @@ class TestDynamicPlan:
         plan.replan_failed_subgraph("T1", [alt_task])
 
         assert plan.replan_count == 1
-        # T2 must now depend on T1-alt
         assert "T1-alt" in plan.tasks["T2"].depends_on
         assert "T1" not in plan.tasks["T2"].depends_on
 
-        # T1-alt is now ready to run
         ready = plan.get_ready_tasks()
         assert [t.task_id for t in ready] == ["T1-alt"]
 
@@ -163,7 +155,6 @@ class TestHardInvariants:
 
 class TestWorktreeManager:
     def test_directory_fallback_worktree(self, tmp_path: Path) -> None:
-        # Non-git workspace
         (tmp_path / "main.py").write_text("print('hello')", encoding="utf-8")
         mgr = WorktreeManager(tmp_path)
 
@@ -171,7 +162,6 @@ class TestWorktreeManager:
         assert wt_dir.is_dir()
         assert (wt_dir / "main.py").is_file()
 
-        # Modify file inside worktree
         (wt_dir / "main.py").write_text("print('updated in worktree')", encoding="utf-8")
 
         success, msg = mgr.merge_worktree("task-1")
@@ -183,8 +173,6 @@ class TestWorktreeManager:
 
 
 class TestPhase4BenchmarkAdaptivePivot:
-    """Benchmark Phase 4: Test adaptive orchestrator pivoting when a task iteration fails."""
-
     def test_adaptive_orchestrator_pivots_and_completes(self, tmp_path: Path) -> None:
         mock_cto = MagicMock(spec=AegisCTO)
         mock_cto.role = AgentRole.CTO
@@ -205,14 +193,12 @@ class TestPhase4BenchmarkAdaptivePivot:
 
         mock_dev = MagicMock(spec=AegisDev)
         mock_dev.role = AgentRole.DEV
-        # First attempt by DEV returns an error requiring pivot; second attempt succeeds
         mock_dev.run.side_effect = [
             "ERROR: Division check broke legacy behavior.",
             "Pivoted implementation: Handled ZeroDivisionError cleanly with custom error.",
             "Verification repair applied.",
         ]
 
-        # QA initially fails with 1 error, then passes
         qa_failing = TestReport(
             passed=3,
             failed=1,
@@ -249,7 +235,6 @@ class TestPhase4BenchmarkAdaptivePivot:
 
         summary = orchestrator.execute_mission("Fix Calculator Bug")
 
-        # Verify mission completed successfully after adaptive pivot and repair
         assert summary.status == MissionStatus.COMPLETED
         assert summary.repair_cycles == 1
         assert summary.qa_report is not None

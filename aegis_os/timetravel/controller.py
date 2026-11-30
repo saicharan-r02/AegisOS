@@ -1,5 +1,3 @@
-"""Time-travel debugging controller coordinating SQLite state and filesystem rollback."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,8 +8,6 @@ from aegis_os.timetravel.shadow import ShadowBranchManager
 
 
 class TimeTravelController:
-    """Coordinates agent state snapshots and filesystem git commits for true step-level rollback."""
-
     def __init__(
         self,
         workspace_root: Path,
@@ -25,9 +21,7 @@ class TimeTravelController:
         self.shadow_mgr = shadow_mgr or ShadowBranchManager(self.workspace_root)
 
     def checkpoint(self, state: AgentState) -> int:
-        """Capture dual checkpoint: SQLite agent state + filesystem git commit & tag."""
         cid = self.checkpoint_store.save_checkpoint(state)
-        # Commit and tag filesystem state
         self.shadow_mgr.commit_step(
             session_id=state.session_id,
             step_index=state.current_step_index,
@@ -36,12 +30,10 @@ class TimeTravelController:
         return cid
 
     def rollback(self, session_id: str, target_step_index: int) -> tuple[AgentState, str]:
-        """Roll back both agent SQLite state and disk filesystem to exact target step."""
         restored_state = self.checkpoint_store.rollback_to_step(session_id, target_step_index)
 
-        # On Windows the SQLite file stays locked while the connection is open.
-        # Close the store so restore_step (git reset/clean or snapshot copy) can
-        # safely manipulate any files inside the workspace directory.
+        # Close store on Windows before rollback so open SQLite handles do not lock
+        # workspace files replaced by git reset or snapshot restore.
         db_path = self.checkpoint_store.db_path
         self.checkpoint_store.close()
 
@@ -57,7 +49,6 @@ class TimeTravelController:
     def rewind(
         self, target_step_index: int, session_id: str | None = None
     ) -> tuple[AgentState, str]:
-        """Interactive rewind: look up active or most recent session and roll back state + files."""
         if not session_id:
             missions = self.checkpoint_store.list_missions()
             if not missions:

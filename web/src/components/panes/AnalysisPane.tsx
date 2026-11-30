@@ -17,7 +17,6 @@ function ItemList({ ordered, items }: { ordered?: boolean; items: unknown[] }) {
   )
 }
 
-/** Heading plus list, rendered only when the model returned at least one item. */
 function Section({ title, value, ordered }: { title: string; value: unknown; ordered?: boolean }) {
   const items = asItems(value)
   if (items.length === 0) return null

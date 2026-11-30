@@ -35,7 +35,6 @@ performed, and any unresolved risks.
 """
 
 
-# AEGIS_PERMANENT_EFFICIENCY_RULES
 SYSTEM_PROMPT += """
 
 ## Execution Efficiency & Policy Rules

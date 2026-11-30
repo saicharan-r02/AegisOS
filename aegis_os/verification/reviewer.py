@@ -1,5 +1,3 @@
-"""Independent Reviewer agent operating in fresh context to evaluate code diffs."""
-
 from __future__ import annotations
 
 import json
@@ -71,8 +69,6 @@ class ReviewReport(BaseModel):
 
 
 class AegisReviewer:
-    """Independent review agent evaluating diffs with clean context."""
-
     def __init__(
         self,
         workspace_root: Path | None = None,
@@ -94,10 +90,8 @@ class AegisReviewer:
         qa_report: Any | None = None,
         sec_report: Any | None = None,
     ) -> ReviewReport:
-        """Conduct independent code review on the diff."""
         clean_diff = git_diff.strip()
 
-        # Deterministic sanity checks before LLM invocation
         if not clean_diff:
             return ReviewReport(
                 decision=ReviewDecision.CHANGES_REQUESTED,
@@ -178,7 +172,6 @@ Please review the diff against the objective and output your structured JSON res
 
     @staticmethod
     def _parse_verdict(content: str) -> ReviewReport | None:
-        """Return a ReviewReport only when the output holds a JSON object with a valid decision."""
         decoder = json.JSONDecoder()
         candidates: list[str] = [m.group(1) for m in re.finditer(r"```(?:json)?\s*(.*?)\s*```", content, re.DOTALL)]
         candidates.append(content)

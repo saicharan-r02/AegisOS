@@ -22,15 +22,7 @@ from aegis_os.tools.terminal_tools import ExecuteCommandTool
 
 
 class AegisDev(BaseAgent):
-    """
-    Developer agent responsible for source-code implementation and refactoring.
-    Responsibilities:
-    - Reads, writes, and refactors source code.
-    - Commits completed changes with structured commit messages.
-    - Searches for symbols using AST-based grep and regex grep.
-    RBAC: Has write access to code. Cannot run tests or deploy.
-    Requires workspace_root to scope filesystem operations safely.
-    """
+    """Developer agent with write access; cannot run tests or deploy."""
 
     def __init__(
         self,

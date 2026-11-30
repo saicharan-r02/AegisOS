@@ -7,11 +7,6 @@ from aegis_os.sandbox.quotas import ExecutionQuota
 
 
 class CommandResult(BaseModel):
-    """
-    The structured, immutable result of a sandbox command execution.
-    All tool code MUST use this model, never raw strings from subprocess calls
-    """
-
     exit_code: int = Field(description="OS exit code. 0 is success, non-zero is failure.")
     stdout: str = Field(description="Captured standard output, potentially truncated.")
     stderr: str = Field(description="Captured standard error, potentially truncated.")
@@ -39,13 +34,6 @@ class CommandResult(BaseModel):
 
 
 class SandboxExecutor(ABC):
-    """
-    Abstract base class for all AegisOS sandbox execution backends.
-
-    Subclasses implement `execute_command` to provide isolation guarantees
-    appropriate to their environment (subprocess quotas, Docker containers, etc.).
-    """
-
     @abstractmethod
     def execute_command(
         self,
@@ -53,16 +41,4 @@ class SandboxExecutor(ABC):
         cwd: Path | None = None,
         quota: ExecutionQuota | None = None,
     ) -> CommandResult:
-        """
-        Execute a shell command and return a structured result.
-
-        Args:
-            command:  The shell command string to execute.
-            cwd:      Working directory for the command. Defaults to None (inherited).
-            quota:    Execution limits. Uses default quotas if None.
-
-        Returns:
-            A fully populated CommandResult. This method MUST NOT raise exceptions
-            from subprocess failures — failures are encoded in the return value.
-        """
         ...

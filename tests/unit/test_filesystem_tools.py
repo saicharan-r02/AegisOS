@@ -11,7 +11,6 @@ from aegis_os.tools.filesystem_tools import (
 
 
 class TestReadFileTool:
-    """ReadFileTool tests for line numbering, slicing, and security."""
     def test_read_entire_file_with_line_numbers(self,tmp_workspace: Path) -> None:
         file_path=tmp_workspace/"sample.txt"
         file_path.write_text("first line\nsecond line\nthird line",encoding="utf-8")
@@ -65,7 +64,6 @@ class TestReadFileTool:
 
 
 class TestWriteFileTool:
-    """WriteFileTool tests for atomic writing, directory creation, and security."""
     def test_write_new_file_and_verify(self,tmp_workspace: Path) -> None:
         tool=WriteFileTool(workspace_root=tmp_workspace)
         content="print('Hello, AegisOS!')\n"
@@ -107,8 +105,6 @@ class TestWriteFileTool:
         assert "PATH TRAVERSAL BLOCKED" in result.error
 
 class TestListDirTool:
-    """ListDirTool tests for directory listing, hidden files, and security."""
-
     def test_list_directory_contents(self,tmp_workspace: Path) -> None:
         (tmp_workspace/"file1.py").write_text("print(1)",encoding="utf-8")
         (tmp_workspace/"file2.md").write_text("# Doc",encoding="utf-8")
@@ -133,7 +129,6 @@ class TestListDirTool:
         assert ".env" not in result_default.output
         assert "normal.txt" in result_default.output
 
-        # When show_hidden is True
         result_hidden=tool.run({"path": ".","show_hidden": True})
         assert ".env" in result_hidden.output
         assert "normal.txt" in result_hidden.output
@@ -155,8 +150,6 @@ class TestListDirTool:
 
 
 class TestReplaceInFileTool:
-    """Unit tests for surgical code editing via ReplaceInFileTool."""
-
     def test_replace_single_occurrence_success(self, tmp_workspace: Path) -> None:
         file_path = tmp_workspace / "code.py"
         file_path.write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
@@ -216,8 +209,6 @@ class TestReplaceInFileTool:
 
 
 class TestGrepSearchTool:
-    """Unit tests for workspace-wide text and regex search."""
-
     def test_grep_finds_matching_lines(self, tmp_workspace: Path) -> None:
         (tmp_workspace / "module_a.py").write_text("def target_func(): pass\n", encoding="utf-8")
         (tmp_workspace / "module_b.py").write_text("import os\n# calls target_func\n", encoding="utf-8")
@@ -250,8 +241,6 @@ class TestGrepSearchTool:
 
 
 class TestFindFilesTool:
-    """Unit tests for glob file searching."""
-
     def test_find_files_by_pattern(self, tmp_workspace: Path) -> None:
         (tmp_workspace / "src").mkdir()
         (tmp_workspace / "src" / "app.py").write_text("# main", encoding="utf-8")

@@ -25,24 +25,22 @@ SUPPORTED_PROVIDERS = ("nvidia",)
 
 
 class LLMError(RuntimeError):
-    """Base exception for LLM configuration and provider errors."""
+    pass
 
 
 class ConfigurationError(LLMError):
-    """Raised when provider configuration or credentials are missing."""
+    pass
 
 
 class UnsupportedProviderError(LLMError):
-    """Raised when an unknown provider is requested."""
+    pass
 
 
 class AllModelsExhaustedError(ProviderUnavailableError, LLMError):
-    """Raised when all configured fallback models fail."""
+    pass
 
 
 class LLMConfig(BaseSettings):
-    """Environment configuration (reads .env). Unknown keys in .env are ignored."""
-
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     aegis_model_provider: str = Field(default="nvidia", alias="AEGIS_MODEL_PROVIDER")
@@ -57,8 +55,6 @@ class LLMConfig(BaseSettings):
 
 
 class ModelSpec(BaseModel):
-    """One provider/model entry in a role's ordered fallback chain."""
-
     model_config = ConfigDict(extra="ignore")
 
     provider: str
@@ -106,7 +102,6 @@ def _default_config_path() -> Path:
 
 
 def load_runtime_config(config_path: Path | None = None) -> RuntimeLLMConfig:
-    """Load and validate LLM routing config from `aegis.toml`."""
     path = config_path or _default_config_path()
     if not path.is_file():
         return RuntimeLLMConfig()
@@ -134,7 +129,6 @@ def load_runtime_config(config_path: Path | None = None) -> RuntimeLLMConfig:
         raise ConfigurationError(f"Unable to load LLM configuration from {path}: {exc}") from exc
 
 def _nvidia_api_key(config: LLMConfig) -> str | None:
-    """Return the NVIDIA API key from settings or the environment."""
     return config.nvidia_api_key or os.getenv("NVIDIA_API_KEY")
 
 
@@ -146,7 +140,6 @@ def _build_model(
     max_tokens: int | None,
     timeout_seconds: float,
 ) -> BaseChatModel:
-    """Build a chat model using NVIDIA's OpenAI-compatible endpoint."""
     provider = spec.provider.strip().lower()
     model_id = spec.model.strip()
 
@@ -218,11 +211,6 @@ def get_llm(
     config_path: Path | None = None,
     workspace_root: Path | None = None,
 ) -> BaseChatModel | ProviderRouter:
-    """Create a configured chat model, retaining the historical factory API.
-
-    Passing a role activates its configured ordered fallback chain and resilience
-    router. Calls without a role continue to return the raw LangChain model.
-    """
     settings = config or LLMConfig()
     if config_path is None and workspace_root is not None:
         project_config = Path(workspace_root) / "aegis.toml"

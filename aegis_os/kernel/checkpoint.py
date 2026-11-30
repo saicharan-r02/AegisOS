@@ -9,11 +9,6 @@ from aegis_os.kernel.state import AgentState, StepRecord
 
 
 class CheckpointStore:
-    """
-    SQLite-backed transactional state store.
-    Enforces Write-Ahead Logging (WAL) mode for concurrent readers and writers.
-    """
-
     def __init__(self, db_path: str | Path = ":memory:") -> None:
         self.db_path = str(db_path)
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
@@ -21,7 +16,6 @@ class CheckpointStore:
         self._init_db()
 
     def _init_db(self) -> None:
-        """Initialize database schema and set WAL pragma."""
         with self._conn:
             if self.db_path != ":memory:":
                 self._conn.execute("PRAGMA journal_mode = WAL;")
@@ -66,10 +60,6 @@ class CheckpointStore:
             """)
 
     def save_checkpoint(self, state: AgentState) -> int:
-        """
-        Persist mission state, step history, and a point-in-time snapshot.
-        Returns the checkpoint ID.
-        """
         now_str = datetime.now(UTC).isoformat()
         state_json = state.model_dump_json()
         with self._conn:
@@ -128,7 +118,6 @@ class CheckpointStore:
             return cursor.lastrowid or 0
 
     def load_latest_state(self, session_id: str) -> AgentState | None:
-        """Load the most recently saved state for a session."""
         cursor = self._conn.execute(
             "SELECT state_json FROM missions WHERE session_id = ?",
             (session_id,),
@@ -139,10 +128,6 @@ class CheckpointStore:
         return AgentState.model_validate_json(row["state_json"])
 
     def rollback_to_step(self, session_id: str, target_step_index: int) -> AgentState:
-        """
-        Revert mission state to the exact snapshot taken at target_step_index.
-        Truncates later steps from the store to preserve causal consistency.
-        """
         cursor = self._conn.execute(
             """
             SELECT state_snapshot_json FROM checkpoints
@@ -185,7 +170,6 @@ class CheckpointStore:
         return restored_state
 
     def list_missions(self) -> list[dict[str, Any]]:
-        """Return all tracked missions for audit and API listing."""
         try:
             cursor = self._conn.execute(
                 "SELECT session_id, goal, status, current_step_index, created_at, updated_at, "
@@ -207,7 +191,6 @@ class CheckpointStore:
         return [dict(row) for row in cursor.fetchall()]
 
     def get_stats(self) -> dict[str, Any]:
-        """Real aggregate numbers for the stats API (never estimated or hardcoded)."""
         by_status = {
             str(row["status"]): int(row["n"])
             for row in self._conn.execute("SELECT status, COUNT(*) AS n FROM missions GROUP BY status")
@@ -239,7 +222,6 @@ class CheckpointStore:
         }
 
     def list_steps(self, session_id: str) -> list[StepRecord]:
-        """Return the complete step history for a session ordered by step_index."""
         cursor = self._conn.execute(
             "SELECT record_json FROM steps WHERE session_id = ? ORDER BY step_index ASC",
             (session_id,),
@@ -247,5 +229,4 @@ class CheckpointStore:
         return [StepRecord.model_validate_json(row["record_json"]) for row in cursor.fetchall()]
 
     def close(self) -> None:
-        """Close SQLite database connection."""
         self._conn.close()

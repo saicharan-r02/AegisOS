@@ -1,5 +1,3 @@
-"""Baseline-first test verification ensuring regressions are never introduced."""
-
 from __future__ import annotations
 
 import re
@@ -12,8 +10,6 @@ from aegis_os.tools.test_tools import PytestRunnerTool
 
 
 class TestBaseline(BaseModel):
-    """Snapshot of test suite execution before any code modifications."""
-
     __test__ = False
 
     passed_tests: list[str] = Field(
@@ -34,14 +30,11 @@ class TestBaseline(BaseModel):
 
 
 class BaselineVerifier:
-    """Captures initial test baseline and verifies that code changes make forward progress without regressions."""
-
     def __init__(self, workspace_root: Path, runner: PytestRunnerTool | None = None) -> None:
         self.workspace_root = Path(workspace_root).resolve()
         self.runner = runner or PytestRunnerTool(self.workspace_root)
 
     def capture_baseline(self, test_path: str = "tests/") -> TestBaseline:
-        """Run pytest prior to task changes and record baseline pass/fail sets."""
         result = self.runner.run({"test_path": test_path})
         meta = result.metadata or {}
         output = result.output
@@ -75,14 +68,12 @@ class BaselineVerifier:
         baseline: TestBaseline,
         current_report: Any,
     ) -> tuple[bool, list[str]]:
-        """Verify that all previously passing tests still pass and no new regressions occurred."""
         violations: list[str] = []
 
         curr_passed = getattr(current_report, "passed", 0)
         curr_failed = getattr(current_report, "failed", 0)
         curr_errors = getattr(current_report, "errors", 0)
 
-        # 1. Total passing count should not drop below baseline
         baseline_passed_count = len(baseline.passed_tests) or (
             baseline.total_count - len(baseline.failed_tests)
         )
@@ -91,13 +82,11 @@ class BaselineVerifier:
                 f"Regression detected: Passing test count dropped from {baseline_passed_count} to {curr_passed}."
             )
 
-        # 2. Check if new failures were introduced
         if curr_failed > len(baseline.failed_tests) or curr_errors > 0:
             violations.append(
                 f"New failures introduced: {curr_failed} failed, {curr_errors} errors (baseline had {len(baseline.failed_tests)} failures)."
             )
 
-        # 3. Check specific test regressions if test names available
         curr_findings = getattr(current_report, "findings", [])
         curr_failed_names = {f.test_name for f in curr_findings if hasattr(f, "test_name")}
         for test_id in baseline.passed_set:

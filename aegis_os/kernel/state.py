@@ -10,8 +10,6 @@ from aegis_os.tools.base import ToolResult
 
 
 class MissionStatus(str, Enum):
-    """Lifecycle status of a complete engineering mission."""
-
     PENDING = "PENDING"
     RUNNING = "RUNNING"
     PAUSED = "PAUSED"
@@ -21,8 +19,6 @@ class MissionStatus(str, Enum):
 
 
 class StepStatus(str, Enum):
-    """Lifecycle status of an individual execution step."""
-
     PENDING = "PENDING"
     RUNNING = "RUNNING"
     SUCCESS = "SUCCESS"
@@ -32,8 +28,6 @@ class StepStatus(str, Enum):
 
 
 class AgentRole(str, Enum):
-    """Specialized autonomous engineering roles."""
-
     CTO = "CTO"
     DEV = "DEV"
     QA = "QA"
@@ -44,11 +38,6 @@ class AgentRole(str, Enum):
 
 
 class StepRecord(BaseModel):
-    """
-    Immutable audit record of a single action step attempted by an agent.
-    Captures intent, arguments, execution results, timing, and errors.
-    """
-
     model_config = ConfigDict(extra="ignore")
     step_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     step_index: int = Field(ge=1, description="1-indexed sequence number of this step.")
@@ -74,7 +63,6 @@ class StepRecord(BaseModel):
         error: str | None = None,
         status: StepStatus | None = None,
     ) -> None:
-        """Mark this step as completed and calculate elapsed duration."""
         self.finished_at = datetime.now(UTC)
         if self.started_at:
             delta = self.finished_at - self.started_at
@@ -97,11 +85,6 @@ class StepRecord(BaseModel):
 
 
 class AgentState(BaseModel):
-    """
-    Global working memory and execution state for a mission session.
-    Owns step history, context variables, execution budgets, and failure counters.
-    """
-
     model_config = ConfigDict(extra="ignore")
     session_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     mission_goal: str = Field(description="Primary objective defined for this mission.")
@@ -127,13 +110,11 @@ class AgentState(BaseModel):
 
     @property
     def is_terminal(self) -> bool:
-        """True if the mission has reached an end state."""
         return self.status in (MissionStatus.COMPLETED, MissionStatus.FAILED, MissionStatus.ABORTED)
 
     def budget_limit_reason(
         self, prompt_tokens: int = 0, completion_reserve: int = 0
     ) -> str | None:
-        """Return a graceful stop reason when a configured mission budget is exhausted."""
         if self.tokens_used + prompt_tokens + completion_reserve > self.max_tokens:
             return f"Token budget exhausted ({self.tokens_used}/{self.max_tokens} tokens used)."
         if self.max_cost_usd is not None and self.cost_used_usd >= self.max_cost_usd:
@@ -151,7 +132,6 @@ class AgentState(BaseModel):
         tool_name: str | None = None,
         tool_args: dict[str, Any] | None = None,
     ) -> StepRecord:
-        """Create, append, and return a new active step record."""
         self.current_step_index += 1
         self.active_role = role
         step = StepRecord(
@@ -171,7 +151,6 @@ class AgentState(BaseModel):
         error: str | None = None,
         status: StepStatus | None = None,
     ) -> StepRecord:
-        """Complete the most recent active step and update failure counters."""
         last_step = self.get_last_step()
         if not last_step:
             raise ValueError("No active step in progress to complete.")
@@ -183,24 +162,19 @@ class AgentState(BaseModel):
         return last_step
 
     def get_last_step(self) -> StepRecord | None:
-        """Return the most recent step, or None if no steps have executed."""
         return self.step_history[-1] if self.step_history else None
 
     def get_last_successful_step(self) -> StepRecord | None:
-        """Return the most recent successful step, if any."""
         for step in reversed(self.step_history):
             if step.status == StepStatus.SUCCESS:
                 return step
         return None
 
     def clone(self) -> "AgentState":
-        """Return a deep copy of the current state snapshot."""
         return AgentState.model_validate(self.model_dump())
 
 
 class DAGNode(BaseModel):
-    """A planned task node in a mission workflow."""
-
     model_config = ConfigDict(extra="ignore")
     node_id: str
     role: AgentRole
@@ -209,8 +183,6 @@ class DAGNode(BaseModel):
 
 
 class DAGEdge(BaseModel):
-    """Directed transition edge between planned task nodes."""
-
     model_config = ConfigDict(extra="ignore")
     from_node: str
     to_node: str
@@ -220,21 +192,14 @@ class DAGEdge(BaseModel):
 
 
 class MissionDAG(BaseModel):
-    """
-    Directed Acyclic Graph defining an autonomous multi-agent plan.
-    Enforces strict cycle detection and topological ordering.
-    """
-
     model_config = ConfigDict(extra="ignore")
     nodes: dict[str, DAGNode] = Field(default_factory=dict)
     edges: list[DAGEdge] = Field(default_factory=list)
 
     def add_node(self, node: DAGNode) -> None:
-        """Register a node in the graph."""
         self.nodes[node.node_id] = node
 
     def add_edge(self, from_node: str, to_node: str, condition: str = "on_success") -> None:
-        """Add a directed transition edge and validate acyclicity."""
         if from_node not in self.nodes:
             raise KeyError(f"Source node '{from_node}' does not exist in graph.")
         if to_node not in self.nodes:
@@ -244,10 +209,6 @@ class MissionDAG(BaseModel):
         self.validate_acyclic()
 
     def validate_acyclic(self) -> None:
-        """
-        Verify that the graph contains no cycles using DFS cycle detection.
-        Raises CycleDetectedError if a circular dependency is detected.
-        """
         adj: dict[str, list[str]] = {nid: [] for nid in self.nodes}
         for edge in self.edges:
             adj[edge.from_node].append(edge.to_node)
@@ -276,12 +237,10 @@ class MissionDAG(BaseModel):
                 dfs(node_id)
 
     def get_entry_nodes(self) -> list[DAGNode]:
-        """Return nodes that have no incoming edges."""
         target_nodes = {edge.to_node for edge in self.edges}
         return [node for nid, node in self.nodes.items() if nid not in target_nodes]
 
     def get_next_nodes(self, node_id: str, condition: str = "on_success") -> list[DAGNode]:
-        """Find next nodes matching the execution condition."""
         next_ids = [
             edge.to_node
             for edge in self.edges
@@ -291,11 +250,6 @@ class MissionDAG(BaseModel):
         return [self.nodes[nid] for nid in next_ids if nid in self.nodes]
 
     def topological_sort(self) -> list[DAGNode]:
-        """
-        Return nodes in topological order using Kahn's algorithm.
-        Ensures dependencies are resolved before dependent tasks.
-        Raises CycleDetectedError if a cycle is present.
-        """
         self.validate_acyclic()
         in_degree: dict[str, int] = {nid: 0 for nid in self.nodes}
         adj: dict[str, list[str]] = {nid: [] for nid in self.nodes}
@@ -323,8 +277,6 @@ class MissionDAG(BaseModel):
 
 
 class MissionPhase(str, Enum):
-    """Execution lifecycle phases of a multi-department mission."""
-
     PLANNING = "PLANNING"
     EXECUTION = "EXECUTION"
     VERIFICATION = "VERIFICATION"
@@ -336,11 +288,6 @@ class MissionPhase(str, Enum):
 
 
 class RepairCycleRecord(BaseModel):
-    """
-    Audit record of a closed-loop repair iteration when verification tests
-    or security scans discover regressions or vulnerabilities.
-    """
-
     model_config = ConfigDict(extra="ignore")
 
     cycle_index: int = Field(description="1-indexed cycle number.")
@@ -359,11 +306,6 @@ class RepairCycleRecord(BaseModel):
 
 
 class MissionSummary(BaseModel):
-    """
-    Comprehensive final outcome and audit report for an autonomous mission.
-    Captures end-to-end plan, execution traces, test/security reports, and repair cycles.
-    """
-
     model_config = ConfigDict(extra="ignore")
 
     session_id: str

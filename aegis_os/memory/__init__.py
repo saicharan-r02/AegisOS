@@ -1,5 +1,3 @@
-"""Cross-mission memory and continuous learning package for AegisOS."""
-
 from __future__ import annotations
 
 from aegis_os.memory.models import CodebaseConvention, EpisodicMemory

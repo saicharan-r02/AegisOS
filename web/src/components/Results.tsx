@@ -13,10 +13,7 @@ interface Props {
   context: IssueContext
 }
 
-/**
- * Tabbed result view. All panes stay mounted (hidden by CSS) so state such as
- * the "Execute" output survives switching tabs.
- */
+// Keep all panes mounted (hidden by CSS) so Execute output survives tab switches.
 export function Results({ response, context }: Props) {
   const [active, setActive] = useState<(typeof TABS)[number]>('Analysis')
   const draft = buildDraft(response, context)

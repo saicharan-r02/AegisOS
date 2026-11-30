@@ -1,5 +1,3 @@
-"""Structured failure ledger for tracking task/step errors and informing adaptive re-planning."""
-
 from __future__ import annotations
 
 import time
@@ -11,8 +9,6 @@ from aegis_os.kernel.state import AgentRole
 
 
 class FailureEntry(BaseModel):
-    """An immutable record of a failed task execution or verification attempt."""
-
     entry_id: str
     task_id: str
     role: AgentRole
@@ -25,8 +21,6 @@ class FailureEntry(BaseModel):
 
 
 class FailureLedger(BaseModel):
-    """Ledger accumulating failures, diagnostic root causes, and avoidance constraints."""
-
     entries: list[FailureEntry] = Field(default_factory=list)
 
     def record_failure(
@@ -39,7 +33,6 @@ class FailureLedger(BaseModel):
         avoidance_rule: str = "",
         metadata: dict[str, Any] | None = None,
     ) -> FailureEntry:
-        """Add a failure entry to the ledger."""
         entry = FailureEntry(
             entry_id=f"fail-{len(self.entries) + 1}",
             task_id=task_id,
@@ -55,15 +48,12 @@ class FailureLedger(BaseModel):
         return entry
 
     def failure_count_for_task(self, task_id: str) -> int:
-        """Return total failures logged for a given task."""
         return sum(1 for e in self.entries if e.task_id == task_id)
 
     def get_avoidance_rules(self) -> list[str]:
-        """Extract all avoidance rules generated so far."""
         return [e.avoidance_rule for e in self.entries if e.avoidance_rule]
 
     def format_guidance_for_planner(self) -> str:
-        """Format ledger lessons into a system prompt guidance block to prevent repetition."""
         if not self.entries:
             return "No previous failures logged in ledger."
 
@@ -71,7 +61,7 @@ class FailureLedger(BaseModel):
             "### Failure Ledger (Lessons Learned & Avoidance Rules):",
             "The following approaches have failed previously. You MUST NOT repeat these mistakes:",
         ]
-        for e in self.entries[-8:]:  # Keep recent entries
+        for e in self.entries[-8:]:
             lines.append(
                 f"- **[{e.task_id} / {e.role.value}]**: Failed during '{e.attempted_action}'."
             )

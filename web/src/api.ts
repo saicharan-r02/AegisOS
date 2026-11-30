@@ -1,6 +1,5 @@
 import type { AnalyzeRequest, AnalyzeResponse, ExecuteRequest, ExecuteResponse } from './types.ts'
 
-/** The server answered, but with an error status. */
 export class ApiError extends Error {
   readonly status: number
 
@@ -11,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-/** FastAPI sends `detail` as a string, or as a list of validation errors (422). */
+// FastAPI sends `detail` as a string or as a list of 422 validation errors.
 function detailMessage(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null || !('detail' in body)) return undefined
   const { detail } = body

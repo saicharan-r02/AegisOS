@@ -15,8 +15,6 @@ from aegis_os.tools.base import ToolResult
 
 
 class TestStateMachineLifecycle:
-    """Core state machine transitions and lifecycle events."""
-
     def test_start_mission(self) -> None:
         bus=EventBus()
         state=AgentState(mission_goal="Build feature")
@@ -61,8 +59,6 @@ class TestStateMachineLifecycle:
 
 
 class TestStateMachineGuards:
-    """Execution budget enforcement and stagnation guards."""
-
     def test_max_steps_budget_guard(self) -> None:
         state=AgentState(
             mission_goal="Budget test",
@@ -115,8 +111,6 @@ class TestStateMachineGuards:
 
 
 class TestStateMachinePersistenceAndRollback:
-    """Full integration between StateMachine and CheckpointStore."""
-
     def test_step_checkpoints_saved_automatically(self,tmp_workspace: Path) -> None:
         store=CheckpointStore(db_path=tmp_workspace/"fsm_state.db")
         state=AgentState(mission_goal="Persistence test",status=MissionStatus.RUNNING)

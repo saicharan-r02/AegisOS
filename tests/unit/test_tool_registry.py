@@ -21,8 +21,6 @@ class _EchoTool(BaseAegisTool):
         return ToolResult.ok(output=args.message*args.count)
 
 class TestToolRegistry:
-    """ToolRegistry registration and schema generation tests."""
-
     def test_register_and_retrieve_tool(self,tmp_workspace: Path) -> None:
         registry=ToolRegistry()
         tool=ReadFileTool(workspace_root=tmp_workspace)

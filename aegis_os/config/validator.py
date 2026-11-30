@@ -36,10 +36,6 @@ class AegisTomlSchema(BaseModel):
     llm: LLMGlobalConfig
 
 def validate_config_file(path: Path | str) -> tuple[bool, list[str]]:
-    """
-    Validate an aegis.toml configuration file against the canonical schema.
-    Returns (is_valid, list_of_errors_or_warnings).
-    """
     cfg_path = Path(path).resolve()
     if not cfg_path.exists():
         return False, [f"Configuration file '{cfg_path}' does not exist."]

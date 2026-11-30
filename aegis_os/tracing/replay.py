@@ -1,5 +1,3 @@
-"""ReplayEngine allows replaying an entire historical mission step-by-step without making LLM calls."""
-
 from __future__ import annotations
 
 import time
@@ -13,8 +11,6 @@ from aegis_os.tracing.tracer import MissionTracer
 
 
 class ReplayEngine:
-    """Renders or steps through historical mission execution with zero LLM invocation."""
-
     def __init__(
         self,
         checkpoint_store: CheckpointStore | None = None,
@@ -28,7 +24,6 @@ class ReplayEngine:
             self.store = CheckpointStore(Path(".aegis/checkpoints.db"))
 
     def get_mission_steps(self, session_id: str) -> list[StepRecord]:
-        """Fetch chronological list of recorded steps for mission."""
         return self.store.list_steps(session_id)
 
     def replay_terminal(
@@ -37,10 +32,6 @@ class ReplayEngine:
         delay_sec: float = 0.5,
         step_callback: Callable[[int, StepRecord], None] | None = None,
     ) -> int:
-        """
-        Play back all steps for a mission, invoking callback for each step.
-        Returns total count of replayed steps.
-        """
         steps = self.get_mission_steps(session_id)
         if not steps:
             return 0
@@ -60,7 +51,6 @@ class ReplayEngine:
         span_callback: Callable[[int, SpanRecord], None] | None = None,
         delay_sec: float = 0.1,
     ) -> MissionTrace:
-        """Replay mission using recorded spans from MissionTracer database."""
         tracer = MissionTracer(mission_id=mission_id, db_path=trace_db_path)
         try:
             trace = tracer.get_trace()

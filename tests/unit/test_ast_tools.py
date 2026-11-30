@@ -7,7 +7,6 @@ from aegis_os.tools.ast_tools import ASTGrepArgs, ASTGrepTool
 
 @pytest.fixture
 def sample_python_project(tmp_path: Path) -> Path:
-    """Create a temporary Python project with classes, functions, and nested structures."""
     src=tmp_path/"src"
     src.mkdir()
 
@@ -105,8 +104,6 @@ class TestASTGrepTool:
 
 
 class TestASTGrepWorkspaceScoping:
-    """Real run: ast_grep searched the server's own folder (incl. .venv) instead of the project."""
-
     def _tool(self, tmp_path):
         (tmp_path / "car").mkdir()
         (tmp_path / "car" / "models.py").write_text("class Car:\n    pass\n")

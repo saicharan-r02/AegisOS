@@ -1,5 +1,3 @@
-"""Bounded prompt construction and safe storage for large tool outputs."""
-
 from __future__ import annotations
 
 import math
@@ -38,7 +36,6 @@ def _shannon_entropy(value: str) -> float:
 
 
 def redact_sensitive_text(text: str) -> str:
-    """Redact recognizable credentials and high-entropy token-like strings."""
     redacted = text
     for pattern in _SECRET_PATTERNS:
         if pattern.groups:
@@ -55,7 +52,6 @@ def redact_sensitive_text(text: str) -> str:
 
 
 def redact_sensitive_value(value: Any) -> Any:
-    """Recursively redact sensitive strings in structured state and telemetry."""
     if isinstance(value, str):
         return redact_sensitive_text(value)
     if isinstance(value, dict):
@@ -82,8 +78,6 @@ class StoredOutput:
 
 
 class LargeOutputStore:
-    """Store full redacted output outside the prompt and return a stable reference."""
-
     def __init__(self, root: Path | None = None) -> None:
         self.root = (root or Path(tempfile.gettempdir()) / "aegis-os" / "tool-output").resolve()
 
@@ -101,7 +95,6 @@ class LargeOutputStore:
         )
 
     def read(self, artifact_id: str, start_line: int = 1, end_line: int | None = None) -> str:
-        """Read a bounded line range by opaque artifact ID; path input is never accepted."""
         if not _ARTIFACT_ID.fullmatch(artifact_id):
             raise ValueError("Invalid output artifact ID.")
         if start_line < 1 or (end_line is not None and end_line < start_line):
@@ -116,8 +109,6 @@ class LargeOutputStore:
 
 
 class ContextManager:
-    """Keep prompts within role-specific token limits while preserving pinned context."""
-
     def __init__(
         self,
         budgets: dict[str, RoleContextBudget] | None = None,

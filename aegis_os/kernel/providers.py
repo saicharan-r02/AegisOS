@@ -1,5 +1,3 @@
-"""Provider-neutral interfaces and bounded fallback routing for chat models."""
-
 from __future__ import annotations
 
 import json
@@ -52,8 +50,6 @@ class LLMStreamEvent:
 
 @runtime_checkable
 class LLMProvider(Protocol):
-    """Common completion, streaming, token-counting, and capability contract."""
-
     provider_name: str
     model_name: str
     capabilities: ProviderCapabilities
@@ -75,35 +71,34 @@ class LLMProvider(Protocol):
 
 
 class ProviderCallError(RuntimeError):
-    """Base class for normalized provider failures."""
+    pass
 
 
 class ProviderTimeoutError(ProviderCallError):
-    """A provider request exceeded its configured timeout."""
+    pass
 
 
 class ProviderRateLimitError(ProviderCallError):
-    """A provider rejected a request because of a rate or quota limit."""
+    pass
 
 
 class ProviderServerError(ProviderCallError):
-    """A provider returned a transient server-side failure."""
+    pass
 
 
 class ModelUnavailableError(ProviderCallError):
-    """A configured model ID is unknown or unavailable at the provider."""
+    pass
 
 
 class ProviderAuthenticationError(ProviderCallError):
-    """Provider credentials were missing, expired, or unauthorized."""
+    pass
 
 
 class ProviderUnavailableError(ProviderCallError):
-    """All configured providers failed after bounded retries and fallback."""
+    pass
 
 
 def estimate_tokens(messages: Sequence[BaseMessage] | str) -> int:
-    """Conservative dependency-free token estimate used when an SDK has no counter."""
     if isinstance(messages, str):
         content = messages
     else:
@@ -134,8 +129,6 @@ def response_usage(message: AIMessage) -> tuple[int | None, int | None]:
 
 
 class LangChainProvider:
-    """Adapt a LangChain chat model to the provider-neutral interface."""
-
     def __init__(
         self,
         provider_name: str,
@@ -338,8 +331,6 @@ def _classify_error(error: Exception) -> ProviderCallError:
 
 
 class ProviderRouter:
-    """Retry and fail over across providers while caching the last working model."""
-
     def __init__(
         self,
         providers: Sequence[LLMProvider],
@@ -453,7 +444,6 @@ class ProviderRouter:
         raise ProviderUnavailableError(f"All configured LLM providers failed: {summary}")
 
     def invoke(self, messages: Sequence[BaseMessage]) -> AIMessage:
-        """Compatibility adapter used by existing agent callers."""
         return self.complete(messages).message
 
     def bind_tools(self, tools: Sequence[dict[str, Any]], **_: Any) -> BoundProviderRouter:
@@ -482,8 +472,6 @@ class ProviderRouter:
 
 
 class BoundProviderRouter:
-    """Small LangChain-compatible adapter for legacy `.bind_tools(...).invoke()` code."""
-
     def __init__(self, router: ProviderRouter, tools: Sequence[dict[str, Any]]) -> None:
         self.router = router
         self.tools = list(tools)

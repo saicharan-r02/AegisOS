@@ -1,5 +1,3 @@
-"""Mission-scoped tools for retrieving stored large tool outputs."""
-
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
@@ -19,8 +17,6 @@ class ReadOutputArgs(BaseModel):
 
 
 class ReadOutputTool(BaseAegisTool):
-    """Read a bounded range from a mission output artifact by opaque ID."""
-
     name = "read_output"
     description = "Read a line range from a large tool output saved by AegisOS."
     args_schema = ReadOutputArgs

@@ -1,5 +1,3 @@
-"""Lightweight syntax diagnostics for common text edits."""
-
 from __future__ import annotations
 
 import ast
@@ -9,7 +7,6 @@ from pathlib import Path
 
 
 def syntax_diagnostics(path: Path, content: str) -> list[str]:
-    """Return syntax errors for formats with standard-library parsers."""
     suffix = path.suffix.lower()
     try:
         if suffix == ".py":

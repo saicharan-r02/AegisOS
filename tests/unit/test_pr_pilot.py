@@ -1,5 +1,3 @@
-"""Unit tests for AegisOS PR Pilot end-to-end analysis, guide generation, and API."""
-
 from __future__ import annotations
 
 import unittest

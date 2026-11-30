@@ -8,7 +8,6 @@ from aegis_os.tools.git_tools import GitCommitTool, GitDiffTool, GitStatusTool
 
 @pytest.fixture
 def git_repo(tmp_path: Path) -> Path:
-    """Create a minimal git repository for testing."""
     subprocess.run(["git","init",str(tmp_path)],check=True,capture_output=True)
     subprocess.run(
         ["git","config","user.email","test@aegis.ai"],
@@ -96,7 +95,6 @@ class TestGitCommitTool:
         assert result.metadata["exit_code"]==0
 
     def test_commit_without_staged_changes_fails(self,git_repo: Path) -> None:
-        """Committing with nothing staged should fail gracefully."""
         tool=GitCommitTool(approval_callback=lambda _:True)
         from aegis_os.tools.git_tools import GitCommitArgs
         result=tool._execute(GitCommitArgs(message="feat: empty commit",add_all=False,cwd=str(git_repo)))
@@ -104,7 +102,6 @@ class TestGitCommitTool:
         assert result.success is False
 
     def test_commit_message_with_special_chars(self,git_repo: Path) -> None:
-        """Commit messages with double-quotes should be escaped, not cause shell injection."""
         (git_repo/"feature.py").write_text("# feature\n")
         subprocess.run(["git","add","feature.py"],cwd=git_repo,capture_output=True)
         tool=GitCommitTool(approval_callback=lambda _:True)

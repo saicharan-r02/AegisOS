@@ -15,13 +15,12 @@ export interface FormValues {
 export interface AnalysisResult {
   response: AnalyzeResponse
   context: IssueContext
-  /** Changes on every successful run so the result view starts fresh. */
+  // Changes on every successful run so the result view starts fresh.
   runId: number
 }
 
 const BAD_URL_MESSAGE = 'Paste a full GitHub issue URL, e.g. https://github.com/owner/repo/issues/123'
 
-/** Owns one analysis run: request, progress chips, error text and the result. */
 export function useAnalysis() {
   const [phase, setPhase] = useState<Phase>('idle')
   const [step, setStep] = useState<number | null>(null)
@@ -29,7 +28,7 @@ export function useAnalysis() {
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const runCounter = useRef(0)
 
-  // While the request is in flight, advance the progress chips on a timer.
+  // Advance progress chips on a timer while the single POST request is in flight.
   useEffect(() => {
     if (phase !== 'loading') return
     const timer = window.setInterval(() => {

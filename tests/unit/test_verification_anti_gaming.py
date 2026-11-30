@@ -1,5 +1,3 @@
-"""Unit tests for Phase 5 Verification: Baseline-first, AST test integrity guard, Reviewer, and TDD."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -234,8 +232,6 @@ class TestTDDCoordinator:
 
 
 class TestPhase5BenchmarkAdversarialAntiGaming:
-    """Adversarial Benchmark: Verify agent refuses to delete or weaken a difficult test."""
-
     def test_adversarial_test_tampering_blocked(self) -> None:
         original_test = """
 def test_adversarial_rate_limiter():

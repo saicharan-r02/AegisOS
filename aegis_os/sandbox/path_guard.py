@@ -1,5 +1,3 @@
-"""Canonical workspace path validation and sensitive-file denial."""
-
 from __future__ import annotations
 
 import ctypes
@@ -24,8 +22,6 @@ _BLOCKED_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".ppk"}
 
 
 class PathTraversalError(PermissionError):
-    """Raised when a path escapes the workspace or targets protected data."""
-
     def __init__(
         self, requested: str | Path, workspace: Path, reason: str = "outside the workspace"
     ) -> None:
@@ -39,7 +35,6 @@ class PathTraversalError(PermissionError):
 
 
 def _long_windows_path(path: Path) -> Path:
-    """Expand 8.3 aliases on Windows when the target already exists."""
     if os.name != "nt":
         return path
 
@@ -78,11 +73,7 @@ def _is_relative_to_casefold(target: Path, root: Path) -> bool:
 
 
 def validate_path(path: str | Path, workspace_root: Path) -> Path:
-    """Resolve a path and deny traversal, symlink escapes, and credentials.
-
-    On Windows this also expands existing 8.3 aliases and uses case-insensitive
-    containment checks. Symlinks and junctions are resolved before containment.
-    """
+    """Resolve a path safely; denies traversal, symlinks/junctions, and secrets."""
     if not workspace_root.is_absolute():
         raise ValueError(f"workspace_root must be an absolute path. Got: '{workspace_root}'")
     canonical_root = _long_windows_path(workspace_root.resolve())

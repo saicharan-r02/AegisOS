@@ -57,7 +57,6 @@ def _grep_file(filepath: str, symbol_name: str, symbol_type: str | None) -> list
 
 
 def _find_parent_class(tree: ast.AST, target_node: ast.AST) -> str | None:
-    """Walk the tree and find the immediate parent ClassDef of the target node."""
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef):
             for child in ast.walk(node):
@@ -67,12 +66,6 @@ def _find_parent_class(tree: ast.AST, target_node: ast.AST) -> str | None:
 
 
 class ASTGrepTool(BaseAegisTool):
-    """
-    Search Python source files for function/class definitions by name using AST parsing.
-    Returns file path, line number, and qualified symbol name. Does not read file
-    contents into context — safe for large codebases.
-    """
-
     name = "ast_grep"
     parallel_safe = True
     _ignored_dirs = frozenset(
@@ -144,7 +137,6 @@ class ASTGrepTool(BaseAegisTool):
         )
 
     def _display(self, match: "_ASTMatch") -> str:
-        """Show paths relative to the project so the model never sees server-internal folders."""
         text = str(match)
         if self.workspace_root is not None:
             root = str(self.workspace_root.resolve())

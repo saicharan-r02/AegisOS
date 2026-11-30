@@ -8,7 +8,6 @@ interface Props {
 
 const COPIED_LABEL_MS = 1200
 
-/** Titled <pre> block with a copy button that briefly confirms with "Copied". */
 export function CodeBlock({ title, text }: Props) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | undefined>(undefined)

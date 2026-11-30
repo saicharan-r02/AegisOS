@@ -1,4 +1,3 @@
-"""Fixes for the failure modes seen in real runs: amnesia, repeated writes, hidden errors, bad counts."""
 from __future__ import annotations
 
 import json
@@ -41,7 +40,6 @@ def _record(sm, tool, args, output="ok", ok=True):
     sm.end_step(tool_result=ToolResult(success=ok, output=output, error=None if ok else output))
 
 
-# ------------------------------------------------------------------ the prompt remembers
 def test_args_summary_never_echoes_whole_file_bodies():
     summary = _summarize_tool_args({"write_file": {"path": "utils.py", "content": "x" * 5000}})
     assert 'path="utils.py"' in summary and "<5000 chars>" in summary and "xxxxx" not in summary
@@ -79,7 +77,6 @@ def test_real_tool_error_text_is_surfaced():
     assert _first_tool_error("x: deferred; calls must be independent").startswith("x: deferred")
 
 
-# ------------------------------------------------------------------ identical rewrites are caught
 def test_writing_identical_content_again_is_a_noop_that_says_so(tmp_path: Path):
     tool = WriteFileTool(tmp_path)
     first = tool.run({"path": "utils.py", "content": "x = 1\n"})
@@ -100,7 +97,6 @@ def test_repeating_a_noop_write_counts_as_no_progress_and_triggers_reflection(tm
     assert sm.state.context_variables.get("failure_ledger"), "the loop guard should have fired"
 
 
-# ------------------------------------------------------------------ honest token accounting
 def test_tool_call_replies_are_not_counted_as_one_token():
     class Fake:
         def invoke(self, messages):
@@ -115,7 +111,6 @@ def test_tool_call_replies_are_not_counted_as_one_token():
     assert usage.input_tokens >= 100       # tool schemas are part of every request
 
 
-# ------------------------------------------------------------------ git workspace
 def _git_out(root: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True).stdout
 
@@ -143,7 +138,6 @@ def test_a_folder_inside_another_repo_gets_its_own_repo(tmp_path: Path):
     assert "a.py" not in _git_out(tmp_path, "diff", "--name-only")
 
 
-# ------------------------------------------------------------------ pytest tool + memory
 def test_pytest_tool_explains_when_no_tests_exist(tmp_path: Path):
     result = PytestRunnerTool(workspace_root=tmp_path, unsafe_local=True).run({"target": "tests/"})
     assert not result.success and "No tests were collected" in (result.error or "")
@@ -169,7 +163,6 @@ def test_memory_episode_captures_outcome_and_failures():
     assert any("boom" in f for f in episode.failure_modes)
 
 
-# ------------------------------------------------------------------ real run: Dev never saw WHERE its code was broken
 def test_failed_write_shows_the_model_the_exact_syntax_error_line(tmp_path: Path):
     agent, _ = _agent([], tools=[WriteFileTool(tmp_path)])
     broken = "class Drive:\n    FWD = 1\n    4WD = 2\n"
@@ -186,7 +179,6 @@ def test_stagnation_default_gives_room_to_recover():
 
 
 def test_the_next_prompt_after_a_broken_write_contains_the_exact_error(tmp_path: Path):
-    """Regression for the real failed mission: Dev rewrote the same broken file 3x without seeing line 3."""
     prompts: list[str] = []
 
     class Recorder(MockChatModel):

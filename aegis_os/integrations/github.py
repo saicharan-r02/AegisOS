@@ -1,5 +1,3 @@
-"""GitHub integration for issue ingestion and automated pull request generation."""
-
 from __future__ import annotations
 
 import json
@@ -30,8 +28,6 @@ class GitHubIssue:
 
 
 class GitHubIntegration:
-    """Manages fetching GitHub issues and composing/opening structured pull requests."""
-
     _ISSUE_URL_RE = re.compile(
         r"https?://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/issues/(?P<number>\d+)"
     )
@@ -40,7 +36,6 @@ class GitHubIntegration:
         self.token = token or os.getenv("GITHUB_TOKEN", "").strip() or None
 
     def parse_issue_url(self, url: str) -> tuple[str, str, int] | None:
-        """Extract (owner, repo, number) from GitHub issue URL."""
         match = self._ISSUE_URL_RE.match(url.strip())
         if not match:
             return None
@@ -79,7 +74,6 @@ class GitHubIntegration:
             raise RuntimeError(f"GitHub API {exc.code} on {endpoint}: {detail[:300]}") from exc
 
     def fetch_issue(self, url: str) -> GitHubIssue:
-        """Fetch issue title, body, and comments from GitHub API with graceful fallback."""
         parsed = self.parse_issue_url(url)
         if not parsed:
             raise ValueError(f"Invalid GitHub issue URL: {url}")
@@ -131,7 +125,6 @@ class GitHubIntegration:
         title: str,
         body: str,
     ) -> str:
-        """Create a new GitHub Pull Request or update an existing open PR for this branch."""
         try:
             existing = self._api_request(
                 "GET",
@@ -176,10 +169,6 @@ class GitHubIntegration:
         cost_metrics: dict[str, Any] | None = None,
         security_summary: dict[str, Any] | None = None,
     ) -> str:
-        """
-        Commit workspace changes, push the branch to GitHub remote,
-        and open an audit-ready Pull Request.
-        """
         ws = Path(workspace).resolve()
         token = self.token or os.getenv("GITHUB_TOKEN", "").strip()
 
@@ -206,7 +195,6 @@ class GitHubIntegration:
         push_cmd = ["git", "push", "-u", push_target, branch, "--force-with-lease"]
         push_res = subprocess.run(push_cmd, cwd=ws, capture_output=True, text=True, timeout=60)
         if push_res.returncode != 0:
-            # Fallback to standard origin
             fallback_res = subprocess.run(
                 ["git", "push", "-u", "origin", branch],
                 cwd=ws,
@@ -257,7 +245,6 @@ class GitHubIntegration:
         cost_metrics: dict[str, Any],
         security_summary: dict[str, Any] | None = None,
     ) -> str:
-        """Compose comprehensive, audit-ready GitHub Pull Request description."""
         lines: list[str] = []
 
         lines.append("## 🛡️ AegisOS Autonomous Engineering PR")

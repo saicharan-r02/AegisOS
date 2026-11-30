@@ -1,9 +1,7 @@
 class KernelError(Exception):
-    """Base exception for all AegisOS kernel errors."""
+    pass
 
 class CycleDetectedError(KernelError):
-    """Raised when a graph definition or dynamic routing forms an illegal cycle."""
-
     def __init__(self, cycle_path: list[str] | str) -> None:
         if isinstance(cycle_path, list):
             path_str = "-> ".join(cycle_path)
@@ -13,8 +11,6 @@ class CycleDetectedError(KernelError):
         self.cycle_path = cycle_path
 
 class StagnationError(KernelError):
-    """Raised when an agent repeatedly fails without state progression."""
-
     def __init__(self, failure_count: int, threshold: int, role: str) -> None:
         super().__init__(
             f"Agent '{role}' reached stagnation threshold ({failure_count}/{threshold} consecutive failures). "
@@ -25,8 +21,6 @@ class StagnationError(KernelError):
         self.role = role
 
 class MaxStepsExceededError(KernelError):
-    """Raised when a mission reaches its configured maximum execution budget."""
-
     def __init__(self, current_steps: int, max_steps: int) -> None:
         super().__init__(
             f"Mission exceeded maximum execution budget: {current_steps}/{max_steps} steps taken. "
@@ -36,8 +30,6 @@ class MaxStepsExceededError(KernelError):
         self.max_steps = max_steps
 
 class InvalidTransitionError(KernelError):
-    """Raised when an illegal state change or transition is attempted."""
-
     def __init__(self, from_state: str, to_state: str, reason: str = "") -> None:
         msg = f"Invalid state transition from '{from_state}' to '{to_state}'."
         if reason:
@@ -48,8 +40,6 @@ class InvalidTransitionError(KernelError):
         self.reason = reason
 
 class CheckpointNotFoundError(KernelError):
-    """Raised when a requested checkpoint or rollback target does not exist."""
-
     def __init__(self, session_id: str, step_index: int) -> None:
         super().__init__(
             f"No checkpoint found for session '{session_id}' at step index {step_index}."
@@ -59,4 +49,4 @@ class CheckpointNotFoundError(KernelError):
 
 
 class MissionAbortedError(KernelError):
-    """Raised inside a running mission when the operator cancels it."""
+    pass

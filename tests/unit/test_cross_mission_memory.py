@@ -1,5 +1,3 @@
-"""Unit tests and benchmark for Phase 6: Cross-Mission Memory and Continuous Learning."""
-
 from __future__ import annotations
 
 import json
@@ -84,12 +82,9 @@ class TestMemoryStore:
 
 
 class TestPhase6BenchmarkContinuousLearning:
-    """Benchmark Phase 6: Verify memory retrieval provides fix patterns on subsequent missions."""
-
     def test_subsequent_mission_leverages_past_fix_pattern(self, tmp_path: Path) -> None:
         store = MemoryStore(tmp_path)
 
-        # Mission 1 encountered a tricky codebase quirk (e.g. SQLite thread locking in FastAPI)
         mission_1 = EpisodicMemory(
             episode_id="mission-001",
             objective="Add user preferences endpoint",
@@ -99,7 +94,6 @@ class TestPhase6BenchmarkContinuousLearning:
         )
         store.record_episode(mission_1)
 
-        # Mission 2 is a similar task in the same codebase
         new_objective = "Add user notifications endpoint with sqlite"
         recalled_memories = store.query_episodes(new_objective, top_k=1)
 
@@ -107,7 +101,6 @@ class TestPhase6BenchmarkContinuousLearning:
         recalled = recalled_memories[0]
         assert recalled.episode_id == "mission-001"
 
-        # The planning context receives the exact fix pattern
         planning_context = store.format_memory_for_planning(new_objective)
         assert "check_same_thread=False" in planning_context
         assert "database is locked" in planning_context

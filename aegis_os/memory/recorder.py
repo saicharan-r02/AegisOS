@@ -1,5 +1,3 @@
-"""Turn a finished mission into an episodic memory that future missions (and the API) can use."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,7 +11,6 @@ from aegis_os.verification.workspace_audit import changed_files
 
 
 def build_episode(state: AgentState, error: str | None = None) -> EpisodicMemory:
-    """Summarise a mission's final state. Pure function: easy to test, never touches disk."""
     cv: dict[str, Any] = state.context_variables
     plan = cv.get("mission_plan") if isinstance(cv.get("mission_plan"), dict) else {}
     tasks = [
@@ -59,7 +56,7 @@ def build_episode(state: AgentState, error: str | None = None) -> EpisodicMemory
 def record_mission_episode(
     state: AgentState, memory_root: Path | None = None, error: str | None = None
 ) -> bool:
-    """Persist the episode. Returns False (never raises) so memory can't break a mission."""
+    """Persist episode; returns False without raising so memory never breaks a mission."""
     try:
         MemoryStore(workspace_root=memory_root or Path.cwd()).record_episode(
             build_episode(state, error)

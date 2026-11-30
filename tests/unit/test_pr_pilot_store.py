@@ -1,5 +1,3 @@
-"""PR Pilot run history (PostgreSQL / SQLite), best-effort saving, and clone cleanup."""
-
 from __future__ import annotations
 
 import importlib
@@ -94,8 +92,6 @@ class _BrokenStore:
 
 
 class _HungStore:
-    """A database that accepts the connection and then never answers (until released)."""
-
     backend = "hung"
 
     def __init__(self) -> None:
@@ -122,7 +118,6 @@ class _HungStore:
 
 @pytest.fixture(autouse=True)
 def _isolated_store(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Never touch a developer's real DATABASE_URL or .aegis folder from these tests."""
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("AEGIS_PR_PILOT_DB", raising=False)
     monkeypatch.delenv("AEGIS_PR_PILOT_KEEP_WORKSPACES", raising=False)
@@ -145,11 +140,7 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def _saved() -> None:
-    """Saves run in the background; wait for them before looking at the database."""
     assert pr_pilot_store.wait_for_pending_saves(10)
-
-
-# --- SQLite backend ------------------------------------------------------------------------------
 
 
 def test_sqlite_returns_newest_runs_first_and_round_trips_payload(tmp_path: Path) -> None:
@@ -195,9 +186,6 @@ def test_text_is_cleaned_and_oversized_fields_are_truncated(tmp_path: Path) -> N
     assert stored["log"].endswith("…[truncated 52 chars]")
     assert stored["bad"] == "ok ? end"
     assert stored["n"] == [1, None]
-
-
-# --- backend selection ---------------------------------------------------------------------------
 
 
 def test_default_backend_is_a_local_sqlite_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -253,9 +241,6 @@ def test_postgres_without_the_driver_gives_an_actionable_error(monkeypatch: pyte
         PostgresRunStore("postgresql://u:p@host/db")
 
 
-# --- record builders -----------------------------------------------------------------------------
-
-
 def test_analysis_record_marks_runs_without_ai_output_as_guide_only() -> None:
     with_ai = RunRecord.from_analysis(_analysis_response({"summary": "x"}))
     without_ai = RunRecord.from_analysis(_analysis_response(None))
@@ -294,9 +279,6 @@ def test_failed_execution_record_keeps_the_error() -> None:
     assert run.payload["error"] == "git clone failed"
 
 
-# --- best-effort saving --------------------------------------------------------------------------
-
-
 def test_saving_never_raises_when_the_database_is_down(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -315,12 +297,8 @@ def test_saving_survives_a_bad_database_url(monkeypatch: pytest.MonkeyPatch) -> 
     save_analysis(_analysis_response({"summary": "x"}))  # must not raise
 
 
-# --- a slow or hung database can never slow the app ----------------------------------------------
-
-
 @pytest.fixture
 def hung_store(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """A hung database plus a small private save queue, so tests cannot leak into each other."""
     store = _HungStore()
     save_queue = pr_pilot_store._SaveQueue(workers=2, max_pending=5)
     monkeypatch.setattr(pr_pilot_store, "_store", store)
@@ -425,9 +403,6 @@ def test_server_start_does_not_wait_for_a_hung_database(
 
     assert time.perf_counter() - started < 2.0
     assert "slow to answer" in lines[0]
-
-
-# --- API hooks -----------------------------------------------------------------------------------
 
 
 def test_analyze_endpoint_saves_the_run(
@@ -557,9 +532,6 @@ def test_execute_reports_when_the_clone_was_removed_after_the_run(
     assert sqlite_store.recent(1)[0]["payload"]["result"]["status"] == "COMMITTED_LOCAL"
 
 
-# --- clone cleanup -------------------------------------------------------------------------------
-
-
 @pytest.fixture
 def workspaces(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "workspaces"
@@ -652,9 +624,6 @@ def test_keep_setting_is_parsed_defensively(
     assert pr_pilot._keep_workspaces_setting() == expected
 
 
-# --- the GitHub token must not be written into the clone -----------------------------------------
-
-
 def test_push_does_not_set_an_upstream_that_would_store_the_token(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -681,9 +650,6 @@ def test_push_does_not_set_an_upstream_that_would_store_the_token(
     assert push[1] == "push"
     assert "-u" not in push and "--set-upstream" not in push
     assert any("ghp_faketoken@github.com/octocat/demo.git" in part for part in push)
-
-
-# --- real PostgreSQL (runs only when TEST_DATABASE_URL is set) ------------------------------------
 
 
 @pytest.fixture

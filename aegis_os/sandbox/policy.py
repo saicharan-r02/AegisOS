@@ -1,5 +1,3 @@
-"""In-code command tiers for the agent's command execution tools."""
-
 from __future__ import annotations
 
 import os
@@ -26,8 +24,6 @@ class PolicyDecision:
 
 
 class CommandPolicy:
-    """Classify commands before any process or container is started."""
-
     _DENIED_EXECUTABLES = {
         "sudo",
         "su",

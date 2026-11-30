@@ -1,4 +1,3 @@
-"""Regression tests: prose-only replies must not count as a finished Dev/QA task."""
 from aegis_os.agents.base_agent import BaseAgent, parse_agent_response
 from aegis_os.kernel.state import AgentRole, AgentState, MissionStatus, StepStatus
 from aegis_os.kernel.state_machine import StateMachine

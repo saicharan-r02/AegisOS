@@ -5,12 +5,6 @@ from pydantic import BaseModel, Field, ValidationError
 
 
 class ToolResult(BaseModel):
-    """
-    The structured, immutable result of any AegisOS tool execution.
-    Both success and failure states are represented here — never via exceptions.
-    The agent loop inspects `success` to decide its next action.
-    """
-
     success: bool = Field(description="True if the tool completed its intended action.")
     output: str = Field(
         default="",
@@ -27,43 +21,20 @@ class ToolResult(BaseModel):
 
     @classmethod
     def ok(cls, output: str, metadata: dict[str, Any] | None = None) -> "ToolResult":
-        """Convenience constructor for successful results."""
         return cls(success=True, output=output, metadata=metadata or {})
 
     @classmethod
     def fail(cls, error: str, metadata: dict[str, Any] | None = None) -> "ToolResult":
-        """Convenience constructor for failure results."""
         return cls(success=False, output="", error=error, metadata=metadata or {})
 
 
 class BaseAegisTool(ABC):
-    """
-    Abstract base class for all AegisOS tools.
-    Subclasses MUST define:
-        - `name: str`                — Machine-readable unique tool name.
-        - `description: str`         — Human-readable description for LLM tool selection.
-        - `args_schema: type[BaseModel]` — Pydantic model class for argument validation.
-        - `_execute(args) -> ToolResult` — The core implementation logic.
-    Subclasses MUST NOT:
-        - Raise exceptions from `_execute()`.
-        - Call `_execute()` directly — always go through `run()`.
-    """
-
     name: str
     description: str
     args_schema: type[BaseModel]
     parallel_safe: bool = False
 
     def run(self, raw_args: dict[str, Any]) -> ToolResult:
-        """
-        Safe entry point: validate inputs, execute, and catch all errors.
-        This method is the gatekeeper. The calling agent loop should call
-        only this method — never `_execute()` directly.
-        Args:
-            raw_args: Dictionary of arguments (typically parsed from LLM JSON output).
-        Returns:
-            ToolResult — always. Never raises.
-        """
         try:
             validated_args = self.args_schema.model_validate(raw_args)
         except ValidationError as exc:
@@ -92,11 +63,4 @@ class BaseAegisTool(ABC):
 
     @abstractmethod
     def _execute(self, args: Any) -> ToolResult:
-        """
-        Core implementation logic. Called only through `run()`.
-        Args:
-            args: A fully validated Pydantic model instance.
-        Returns:
-            ToolResult — success or structured failure. Must not raise.
-        """
         ...

@@ -1,5 +1,3 @@
-"""Docker execution backend with a restricted, network-isolated container."""
-
 from __future__ import annotations
 
 import os
@@ -44,7 +42,6 @@ _docker_available_cache: bool | None = None
 
 
 def is_docker_available(force_refresh: bool = False) -> bool:
-    """Return True only if Docker CLI is installed and the Docker daemon is responding."""
     global _docker_available_cache
     if _docker_available_cache is not None and not force_refresh:
         return _docker_available_cache
@@ -66,13 +63,6 @@ def is_docker_available(force_refresh: bool = False) -> bool:
 
 
 class DockerSandbox(SandboxExecutor):
-    """Run approved commands inside a non-root, network-off Docker container.
-
-    The workspace is copied into a temporary read-only snapshot. Sensitive
-    paths, symlinks, Git internals, and caches are omitted from that snapshot.
-    Agent edits remain the responsibility of path-guarded file tools.
-    """
-
     def __init__(
         self,
         workspace_root: Path,

@@ -1,5 +1,3 @@
-"""Model Context Protocol (MCP) client and plugin extension system."""
-
 from __future__ import annotations
 
 import importlib.metadata
@@ -26,8 +24,6 @@ class GenericMCPArgs(BaseModel):
 
 
 class MCPToolWrapper(BaseAegisTool):
-    """Wraps an external MCP server tool into AegisOS BaseAegisTool with policy enforcement."""
-
     args_schema: type[BaseModel] = GenericMCPArgs
 
     def __init__(
@@ -57,8 +53,6 @@ class MCPToolWrapper(BaseAegisTool):
 
 
 class MCPClient:
-    """Connects to external MCP tool servers and registers their tools with ToolRegistry."""
-
     def __init__(
         self,
         server_name: str,
@@ -76,7 +70,6 @@ class MCPClient:
         remote_call_fn: Callable[[str, dict[str, Any]], ToolResult],
         registry: ToolRegistry,
     ) -> None:
-        """Register a remote MCP tool into AegisOS ToolRegistry."""
         self._tools[tool_def.name] = tool_def
         wrapper = MCPToolWrapper(
             name=tool_def.name,
@@ -92,14 +85,11 @@ class MCPClient:
 
 
 class PluginManager:
-    """Discovers external plugins via Python entry points."""
-
     ENTRY_POINT_TOOLS = "aegis_os.tools"
     ENTRY_POINT_AGENTS = "aegis_os.agents"
 
     @classmethod
     def load_tool_plugins(cls, registry: ToolRegistry) -> int:
-        """Load third-party tools registered under entry points."""
         loaded = 0
         try:
             tool_eps = importlib.metadata.entry_points(group=cls.ENTRY_POINT_TOOLS)

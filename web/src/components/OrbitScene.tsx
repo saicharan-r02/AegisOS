@@ -2,11 +2,10 @@ import { useEffect, useRef } from 'react'
 import type { SceneController } from '../scene/createScene.ts'
 
 interface Props {
-  /** Called with the controller once the scene is ready, and with null when it is torn down. */
   onReady: (controller: SceneController | null) => void
 }
 
-/** Full-screen WebGL background. three.js is loaded lazily so the form paints first. */
+// Lazy-load three.js so the form paints before WebGL initializes.
 export function OrbitScene({ onReady }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 

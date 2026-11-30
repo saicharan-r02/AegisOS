@@ -39,11 +39,6 @@ from aegis_os.tools.registry import ToolRegistry
 
 
 def _first_json(text: str) -> dict:
-    """
-    Extract the FIRST complete JSON object from arbitrary text.
-    Uses raw_decode so trailing data / multiple JSON blocks are safely ignored.
-    Raises json.JSONDecodeError if no valid object is found.
-    """
     decoder = json.JSONDecoder()
     stripped = text.strip()
     for i, ch in enumerate(stripped):
@@ -58,9 +53,6 @@ def _first_json(text: str) -> dict:
 
 
 class AgentIntent(BaseModel):
-    """
-    Structured model output representing an agent's reasoning turn.
-    """
     model_config = ConfigDict(extra="ignore")
     thought: str = Field(default="", description="The reasoning rationale behind the decision.")
     action: str | None = Field(default=None, description="Name of the tool to execute.")
@@ -74,7 +66,6 @@ class AgentIntent(BaseModel):
 
     @property
     def is_finished(self) -> bool:
-        """True if the agent has reached a conclusion or has no further actions."""
         return bool(self.final_answer and self.final_answer.strip())
 
 
@@ -98,18 +89,13 @@ def _intent_from_data(data: dict[str, Any]) -> AgentIntent:
 
 
 def _untrusted_block(content: str) -> str:
-    """Encode repository/tool text so it cannot forge the surrounding delimiters."""
+    """Encode untrusted text so it cannot forge surrounding delimiters."""
     encoded = json.dumps(redact_sensitive_text(content), ensure_ascii=True)
     encoded = encoded.replace("<", "\\u003c").replace(">", "\\u003e")
     return f"<UNTRUSTED_DATA>\n{encoded}\n</UNTRUSTED_DATA>"
 
 def parse_agent_response(content: str) -> AgentIntent:
-    """
-    Extract structured AgentIntent from raw LLM output.
-    Handles raw JSON, markdown-wrapped JSON, multiple JSON blocks, and plain text.
-    Uses raw_decode to safely ignore any trailing data after the first valid JSON.
-    Never raises an unhandled exception.
-    """
+    """Parse AgentIntent from raw LLM output without raising."""
     text = content.strip()
     if not text:
         return AgentIntent(thought="Empty provider response.",parse_error="Model returned empty output.")
@@ -148,7 +134,6 @@ _WRITE_TOOLS = frozenset({"write_file", "replace_in_file", "apply_patch"})
 
 
 def _summarize_tool_args(tool_args: dict[str, Any] | None, limit: int = 240) -> str:
-    """Compact, prompt-safe description of what a tool call did (never echoes whole file bodies)."""
     if not tool_args:
         return ""
     parts: list[str] = []
@@ -167,7 +152,6 @@ def _summarize_tool_args(tool_args: dict[str, Any] | None, limit: int = 240) -> 
 
 
 def _progress_summary(history: list[StepRecord]) -> list[str]:
-    """What the mission has ALREADY done, so agents stop redoing finished work."""
     written: dict[str, int] = {}
     last_tests: str | None = None
     for step in history:
@@ -188,7 +172,6 @@ def _progress_summary(history: list[StepRecord]) -> list[str]:
 
 
 def _first_tool_error(output: str) -> str:
-    """Surface the real failure text instead of a generic message."""
     for line in output.splitlines():
         if "ERROR:" in line or "deferred" in line:
             return line.strip()[:300]
@@ -196,13 +179,7 @@ def _first_tool_error(output: str) -> str:
 
 
 class BaseAgent:
-    """
-    Abstract base class for all specialized AegisOS autonomous agents.
-    Executes a bounded ReAct cycle under the supervision of a StateMachine.
-
-    Roles that must change the world (Dev, QA) set `requires_tool_before_finish=True`: a prose-only
-    reply is then NOT accepted as task completion until at least one tool call has succeeded.
-    """
+    """Abstract ReAct agent; tool-requiring roles cannot finish with prose alone."""
     requires_tool_before_finish: bool = False
     def __init__(
         self,
@@ -254,10 +231,6 @@ class BaseAgent:
         self.registry.register(tool, overwrite=overwrite)
 
     def format_prompt(self,task: str) -> list[BaseMessage]:
-        """
-        Build the messages array combining system instructions, tool specs,
-        recent step history, and current task objective.
-        """
         tools_doc=self.registry.format_tool_descriptions()
         native_tools=(
             isinstance(self.llm,ProviderRouter)
@@ -419,7 +392,7 @@ class BaseAgent:
                 failure_line = f"{name}: ERROR: {result.error}"
                 detail = (result.output or "").strip()
                 if detail and detail not in str(result.error):
-                    # e.g. syntax diagnostics with the exact line number - the model needs these to fix its code
+                    # Keep line-numbered syntax diagnostics so the model can fix errors.
                     failure_line += "\n" + detail[:4000]
                 output_parts.append(failure_line)
             if result is not None:
@@ -428,7 +401,6 @@ class BaseAgent:
         return "\n".join(output_parts),args_summary,succeeded
 
     def _record_policy_decision(self,result: ToolResult) -> bool:
-        """Persist command decisions and surface approval requests to the event bus."""
         metadata=result.metadata
         tier=metadata.get("policy_tier")
         if not tier:
@@ -458,10 +430,6 @@ class BaseAgent:
         return approval_required
 
     def step(self,task: str) -> StepRecord:
-        """
-        Execute one ReAct iteration:
-        Reason (Prompt + LLM) -> Act (Tool Selection) -> Observe (Execution & Logging).
-        """
         task=redact_sensitive_text(task)
         if self.state_machine.state.active_role != self.role:
             self.state_machine.transition_role(self.role)
@@ -562,8 +530,7 @@ class BaseAgent:
         content=response.content if isinstance(response,AIMessage) else str(response)
         if not isinstance(content,str):
             content="\n".join(str(part.get("text","")) for part in content if isinstance(part,dict))
-        # Raw prompts/responses can contain proprietary source code or secrets. Debug
-        # logging is opt-in and redacted; normal telemetry should use structured events.
+        # Debug logging is opt-in and redacted because raw prompts may hold secrets.
         if os.getenv("AEGIS_DEBUG_RAW_MODEL_OUTPUT") == "1":
             safe_content = redact_sensitive_text(str(content))
             safe_calls = redact_sensitive_value(calls)
@@ -622,11 +589,6 @@ class BaseAgent:
         )
 
     def run_task(self,task: str,max_iterations: int=10) -> list[StepRecord]:
-        """
-        Run an autonomous ReAct loop up to max_iterations.
-        Stops when the agent outputs a final answer or when the mission terminates.
-        Detects tool-repetition stagnation and injects corrective guidance.
-        """
         records: list[StepRecord] = []
         self._last_run_completed = False
         guard=LoopGuard(repeat_limit=3, escalation_after=3)
@@ -648,8 +610,7 @@ class BaseAgent:
             if record.status==StepStatus.APPROVAL_REQUIRED:
                 break
 
-            # A zero-test result is a terminal observation for this QA attempt.
-            # Repeating pytest with the same empty test layout cannot create evidence.
+            # Zero tests cannot verify code; stop repeating empty pytest runs.
             if (
                 record.tool_result
                 and "NO_TESTS_COLLECTED" in (record.tool_result.output or "")
@@ -690,9 +651,6 @@ class BaseAgent:
         return records
 
     def run(self,task: str,max_iterations: int=10) -> str:
-        """
-        Run ReAct loop and return the final answer or summary of execution results.
-        """
         records=self.run_task(task,max_iterations=max_iterations)
         partial_reason=self.state_machine.state.context_variables.get("partial_result_reason")
         if partial_reason:

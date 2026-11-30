@@ -1,8 +1,3 @@
-"""Project profiler that auto-detects languages, package managers,
-
-commands, and convention rules from repository manifests and documentation.
-"""
-
 from __future__ import annotations
 
 import json
@@ -12,8 +7,6 @@ from pydantic import BaseModel, Field
 
 
 class ProjectProfile(BaseModel):
-    """Normalized structured profile of a codebase."""
-
     primary_language: str = Field(
         default="python", description="Primary detected programming language"
     )
@@ -34,7 +27,6 @@ class ProjectProfile(BaseModel):
     )
 
     def to_context_prompt(self) -> str:
-        """Render a concise summary suitable for injection into agent context."""
         parts = [
             "### Project Profile:",
             f"- Primary Language: {self.primary_language}",
@@ -56,8 +48,6 @@ class ProjectProfile(BaseModel):
 
 
 class ProjectProfiler:
-    """Inspects workspace directory to discover languages, commands, and rules."""
-
     _RULE_FILENAMES = (
         "AEGIS.md",
         "AGENTS.md",
@@ -71,7 +61,6 @@ class ProjectProfiler:
         self.workspace_root = Path(workspace_root).resolve()
 
     def profile(self, use_cache: bool = True) -> ProjectProfile:
-        """Analyze repository and return ProjectProfile, caching to .aegis/project.json."""
         cache_file = self.workspace_root / ".aegis" / "project.json"
         if use_cache and cache_file.is_file():
             try:
@@ -181,7 +170,6 @@ class ProjectProfiler:
         if not languages:
             languages.add("python")
 
-        # Discover project rules from documentation files
         rules: dict[str, str] = {}
         for fname in self._RULE_FILENAMES:
             rpath = self.workspace_root / fname
@@ -202,7 +190,6 @@ class ProjectProfiler:
             frameworks=sorted(frameworks),
         )
 
-        # Cache profile
         try:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             cache_file.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
