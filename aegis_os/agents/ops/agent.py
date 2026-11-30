@@ -12,18 +12,7 @@ from aegis_os.tools.terminal_tools import ExecuteCommandTool
 
 
 class AegisOps(BaseAgent):
-    """
-    Site Reliability Engineering Agent.
-    Responsibilities:
-    - Health checks: build, imports, smoke tests.
-    - Dependency audits: pip conflicts, missing packages.
-    - Git hygiene: untracked files, diverged branches.
-    - Telemetry: builds logs, test run summaries.
-    RBAC:
-    - Has shell execution (ExecuteCommandTool) for pip, python, git.
-    - Can read any config or log file.
-    - CANNOT write source files or commit.
-    """
+    """SRE agent with shell access; cannot write source files or commit."""
 
     def __init__(
         self,
@@ -60,10 +49,6 @@ class AegisOps(BaseAgent):
         self.workspace_root = workspace_root
 
     def health_check(self) -> str:
-        """
-        Run a full operational health check and return the report as text.
-        Covers: build status, dependency audit, git hygiene.
-        """
         prompt = (
             "Please run a full operational health check on this project. "
             "Check: (1) that the package imports successfully, "
