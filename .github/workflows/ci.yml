@@ -1,6 +1,7 @@
 name: AegisOS Enterprise CI Pipeline
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main,master,aegis-v2 ]
   pull_request:
