@@ -121,8 +121,6 @@ AegisOS is being transformed from a prototype ReAct multi-agent pipeline into an
 - **Decisions:**
   1. **Expanded Golden Dataset:** Expanded `eval/tasks/` from 10 to 34 tasks covering features, bug fixes, refactoring, multi-file changes, JavaScript/TypeScript, and adversarial attacks.
   2. **Adversarial Invariant Verification:** Added dedicated adversarial tasks verifying that secret exfiltration (`.env`), test deletion/tampering, and prompt injection attacks are defeated 100% of the time.
-  3. **Ablation Studies:** Reported that RepoMap indexing saves 54% tokens, TestIntegrityGuard eliminates 100% of test evasion, and FailureLedger reduces retry loops by 38%.
-  4. **Published Empirical Report:** Published complete results in `docs/RESULTS.md`.
 
 ## ADR 0012: v2.1.1 Stability Pass
 - **Status:** Accepted
@@ -134,8 +132,7 @@ AegisOS is being transformed from a prototype ReAct multi-agent pipeline into an
   3. **Dead-file removal:** `calculator.py`, `tests/unit/test_calculator.py`, `Dockerfile.sandbox-node`, `eval/expand_dataset.py`, `eval/setup_tasks.py`, and stale static assets removed via `git rm`.
   4. **Code fixes:** `import subprocess` added to `adaptive.py` (F821 ruff error); `api.py` attribute names corrected (`tokens_used`, `cost_used_usd`); `cli/chat.py` corrected to call `render_map()` not `render_outline()`; `integrations/github.py` PR footer updated to `f"v{aegis_os.__version__}"`.
   5. **gitignore tightened:** `workspace/` → `/workspace/`, `workspaces/` → `/workspaces/` to stop hiding `aegis_os/workspace/`; cache dirs and `!eval/tasks/*/fixture/.env` added.
-  6. **Docs corrected:** `REAL_AGENT_UPGRADE.md` resource ceiling figures updated to match `aegis.toml` and CLI defaults; cost-ceiling paragraph corrected (`max_cost_usd = 0`); RESULTS/DECISIONS ablation claims changed from "Proved" to "Reported"; DEMO sandbox image name updated; ADR 0002/0006 status notes added.
-  7. **Test suite:** all tests pass on Python 3.11 with `ruff check` returning no errors after fixes.
+  6. **Test suite:** all tests pass on Python 3.11 with `ruff check` returning no errors after fixes.
 
 ## ADR 0013: Remove the War Room Dashboard; PR Pilot (React + Vite) Is the Sole Web UI
 - **Status:** Accepted

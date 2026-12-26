@@ -6,6 +6,11 @@ All notable changes to AegisOS are documented in this file in accordance with [K
 
 ## [Unreleased]
 
+### PR Pilot checks
+- Results warn about issues that are closed, assigned, blocked or reserved for maintainers, tests with no assertions, and workflow actions that do not exist.
+- A patch that uses a name it never imports gets the import added, or the model is asked again.
+- **Run the fix** now passes the patch to git unchanged, so CRLF files and non-ASCII text apply on Windows.
+
 ### Security
 - PR Pilot `execute` was open to anyone who could reach the server. It now needs the same machine or `AEGIS_PR_PILOT_TOKEN`.
 - Model-supplied file paths can no longer point outside the cloned repository.
@@ -123,7 +128,7 @@ All notable changes to AegisOS are documented in this file in accordance with [K
 - **Structured Tracing & Replay**: Span-level latency, token, and cost tracking with `SecretRedactor`, JSONL export, and `aegis replay` (zero LLM calls).
 - **Hardened Mission Control API & War Room Dashboard**: Live approvals inbox, side-by-side diff modal, span trace tree, acceptance checklist, and memory browser.
 - **Autonomy Modes & Integrations**: `--mode plan|supervised|auto`, `aegis chat` pairing shell, GitHub issue URL ingestion, automated PR generation, and MCP tool client.
-- **Scientific Benchmarking**: Expanded to 34 golden tasks across 6 disciplines with ablation analysis in `docs/RESULTS.md`.
+- **Scientific Benchmarking**: Expanded to 34 golden tasks across 6 disciplines.
 - **Pre-Flight System Diagnostics**: `aegis doctor` and `aegis --version`.
 
 ### Changed

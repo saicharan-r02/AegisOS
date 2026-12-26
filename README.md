@@ -10,11 +10,7 @@
 [![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)](web/package.json)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-<a href="docs/media/pr-pilot-demo.mp4">
-  <img src="docs/media/pr-pilot-demo.gif" alt="PR Pilot demo: an issue link goes in, then the analysis, patch, tests, checklist and pull request text appear, and the fix is committed" width="800">
-</a>
-
-![Watch the full-quality video](docs/media/pr-pilot-demo.mp4) ·
+[Demo](#demo) ·
 [Screenshots](#screenshots) ·
 [How it works](#how-it-works) ·
 [Quickstart](#quickstart) ·
@@ -24,6 +20,12 @@
 </div>
 
 ---
+
+## Demo
+
+<p align="center">
+  <img src="docs/media/pr-pilot-demo.gif" alt="PR Pilot demo: an issue link goes in, then the analysis, patch, tests, checklist and pull request text appear, and the fix is committed" width="800">
+</p>
 
 ## Why PR Pilot
 
@@ -229,7 +231,7 @@ aegis run "Fix the off-by-one bug" --strategy adaptive
 | `aegis status` · `replay` · `rewind` · `rollback` | Inspect and undo missions |
 | `aegis audit` · `test` · `benchmark run` | Security scan, tests and evaluation |
 
-More: [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Evaluation](docs/EVAL.md) · [Results](docs/RESULTS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+More: [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Evaluation](docs/EVAL.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## What to check yourself
 
