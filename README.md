@@ -14,7 +14,7 @@
   <img src="docs/media/pr-pilot-demo.gif" alt="PR Pilot demo: an issue link goes in, then the analysis, patch, tests, checklist and pull request text appear, and the fix is committed" width="800">
 </a>
 
-[Watch the full-quality video](docs/media/pr-pilot-demo.mp4) ·
+![Watch the full-quality video](docs/media/pr-pilot-demo.mp4) ·
 [Screenshots](#screenshots) ·
 [How it works](#how-it-works) ·
 [Quickstart](#quickstart) ·
