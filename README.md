@@ -36,6 +36,8 @@
 
 **Try PR Pilot in your browser: [https://aegisos-voyv.onrender.com/pr-pilot](https://aegisos-voyv.onrender.com/pr-pilot)**
 
+**Demo video:** [Watch the PR Pilot walkthrough](docs/videos/pr-pilot-demo.mp4) (MP4).
+
 1. Open the link and paste any public GitHub issue URL (for example `https://github.com/intelowlproject/IntelOwl/issues/4202`).
 2. Optionally add your GitHub username so every command in the PR guide is filled in for you.
 3. Click **Analyze & solve issue** and wait for the four result tabs.
