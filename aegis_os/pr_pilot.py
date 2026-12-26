@@ -10,6 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from aegis_os.integrations.github import GitHubIntegration
+from aegis_os.pr_pilot_checks import (
+    action_warnings,
+    contributing_path,
+    issue_warnings,
+    unchecked_test_warnings,
+)
 from aegis_os.pr_pilot_source import apply_edits, describe_edits, mentioned_paths, read_sources
 
 logger = logging.getLogger("aegis_os.pr_pilot")
@@ -94,6 +100,7 @@ class PRPilotResult:
     fetched_from_github: bool = False
     default_branch: str = "main"
     files_read: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -112,6 +119,7 @@ class PRPilotResult:
             "fetched_from_github": self.fetched_from_github,
             "default_branch": self.default_branch,
             "files_read": self.files_read,
+            "warnings": self.warnings,
         }
 
 
@@ -140,15 +148,21 @@ def build_pr_guide(
     branch: str,
     commit: str,
     base_branch: str = "main",
+    contributing: str | None = None,
 ) -> list[PRPilotGuideStep]:
     base = f"https://github.com/{owner}/{repo}"
     me = sanitize_username(github_username)
+    guide_file = "CONTRIBUTING.md" if contributing is None else contributing
+    rules = (
+        f"Open {guide_file}" if guide_file else "This repository has no contributing guide, so read the README"
+    )
+    rules_link = f"{base}/blob/HEAD/{guide_file}" if guide_file else f"{base}#readme"
     raw_steps = [
         (
             "Read the rules and claim the issue",
-            "Open CONTRIBUTING.md and check the issue is open and unassigned. "
-            "Comment “I’d like to work on this” on the issue so maintainers know.",
-            f"{base}/issues/{issue_number}\n{base}/blob/HEAD/CONTRIBUTING.md",
+            f"{rules}. Check the issue is open and unassigned, then comment “I’d like to work on this” "
+            "so maintainers know.",
+            f"{base}/issues/{issue_number}\n{rules_link}",
         ),
         (
             "Fork the repository",
@@ -262,6 +276,10 @@ def build_analysis_prompt(
         "for files and never read, write or delete the project's real data files.\n"
         "A test must fail on the current code and pass with your change, so make it trigger the failure the "
         "issue describes (for an interrupted write, make the write raise partway).\n"
+        "Put the checks in test_ functions with assert statements. Printing a result is not a test.\n"
+        "The change must add every import it needs.\n"
+        "Follow the build, release and test setup the repository already has. In a CI workflow, use only actions "
+        "that exist, and make any publishing job wait for the tests with needs:.\n"
         "Nothing has been run. Never say that anything was tested or verified."
     )
 
@@ -310,7 +328,7 @@ def _split_reply(text: str, cut_off: bool) -> tuple[dict[str, Any], str]:
             continue
         marker = _MARKER.match(line)
         name = (marker.group("name") or "") if marker else ""
-        is_end = bool(marker) and (not marker.group("arrows") or bool(marker.group("end")))
+        is_end = marker is not None and (not marker.group("arrows") or bool(marker.group("end")))
         if not marker or (not name and not is_end):
             (buffer if state else outside).append(line)
             continue
@@ -515,7 +533,7 @@ def _analyze_with_code(
     issue_text: str,
     provider: str,
     model: str | None,
-) -> tuple[dict[str, Any], list[str]]:
+) -> tuple[dict[str, Any], list[str], list[str]]:
     """Ask the model with the real files in front of it, and build the patch from its edits."""
     owner, repo, branch = repository
 
@@ -532,7 +550,8 @@ def _analyze_with_code(
         except Exception as exc:
             logger.warning("Could not list the files of %s/%s: %s", owner, repo, exc)
 
-    sources = read_sources(client, owner, repo, branch, tree, mentioned_paths(issue_text)) if tree else {}
+    names = _files_to_read(issue_text, tree)
+    sources = read_sources(client, owner, repo, branch, tree, names) if tree else {}
     data = ask(prompt_for(sources))
     if not sources and tree:
         # The issue named no file, so read the ones the first answer points at and ask again.
@@ -546,12 +565,16 @@ def _analyze_with_code(
                 sources = {}
     if not sources:
         data.pop("edits", None)
-        return data, []
+        return data, [], tree
 
     def usable(value: Any) -> list[tuple[str, str, str]]:
         return [edit for edit in value if isinstance(edit, tuple)] if isinstance(value, list) else []
 
     edits = usable(data.pop("edits", []))
+    # A name such as pipeline.py can fit several files, so read the one the model actually changed.
+    unread = [path for path, find, _ in edits if find.strip() and path in tree and path not in sources]
+    if unread:
+        sources.update(read_sources(client, owner, repo, branch, tree, unread))
     patch, problems = apply_edits(sources, tree, edits)
     if problems:
         logger.warning("No usable change yet, asking for the edits alone: %s", "; ".join(problems))
@@ -568,12 +591,24 @@ def _analyze_with_code(
         data["patch"] = describe_edits(edits) if edits else ""
         risks = data.get("risks")
         note = (
-            "The changes below could not be turned into a patch that applies. Make them by hand and check each one."
+            "The changes below could not be turned into a patch that applies. Make them by hand and check each one. "
+            f"Why: {' '.join(problems[:2])}"
             if edits
             else "The model did not send a code change. Analyze the issue again."
         )
         data["risks"] = [note, *(risks if isinstance(risks, list) else [])]
-    return data, list(sources)
+    return data, list(sources), tree
+
+
+def _files_to_read(issue_text: str, tree: list[str]) -> list[str]:
+    """The files the issue names, plus the ones that usually go with them."""
+    names = mentioned_paths(issue_text)
+    if "pyproject.toml" in names:
+        names.insert(0, "setup.py")
+    if re.search(r"github actions|workflow", issue_text, re.IGNORECASE):
+        workflows = [path for path in tree if path.startswith(".github/workflows/")]
+        names += sorted(workflows, key=lambda path: not re.search(r"release|publish|test", path))[:1]
+    return names
 
 
 def analyze_pr_issue(
@@ -597,6 +632,7 @@ def analyze_pr_issue(
     fetch_problem = ""
     default_branch = "main"
     gh = None
+    issue: Any = None
 
     if not text:
         gh = github_client or GitHubIntegration()
@@ -623,6 +659,7 @@ def analyze_pr_issue(
     ai_data: dict[str, Any] | None = None
     ai_error = ""
     files_read: list[str] = []
+    tree: list[str] = []
 
     if not text:
         ai_error = " ".join(
@@ -635,7 +672,7 @@ def analyze_pr_issue(
             return build_analysis_prompt(owner, repo, issue_number, issue_url.strip(), text, sources)
 
         try:
-            ai_data, files_read = _analyze_with_code(
+            ai_data, files_read, tree = _analyze_with_code(
                 caller,
                 prompt_for,
                 gh if fetched_from_github else None,
@@ -653,17 +690,22 @@ def analyze_pr_issue(
     commit = str(a.get("commit") or f"fix: resolve issue #{issue_number}").strip()
     pr_title = str(a.get("prTitle") or f"Fix: resolve issue #{issue_number}").strip()
     patch_text = str(a.get("patch") or "")
+    notes = issue_warnings(issue, me) if fetched_from_github else []
+    notes += unchecked_test_warnings(str(a.get("tests") or ""))
+    notes += action_warnings(patch_text, gh if fetched_from_github else None)
+
     if a.get("prBody") and ("diff --git" in patch_text or "--- " in patch_text):
         pr_body = honest_pr_body(str(a["prBody"]), issue_number)
     else:
         # Without a patch the model's description would claim changes that do not exist.
+        why = str(a.get("rootCause") or "").strip()
         pr_body = (
             f"## What\nAddresses #{issue_number}.\n\n"
-            "## Why\n\n## How\n\n## Testing\n\n"
+            f"## Why\n{why}\n\n## How\n_Describe the change you made._\n\n## Testing\n- [ ] Ran the project's tests\n\n"
             f"## Checklist\n- [ ] Tests added/updated\n- [ ] Docs updated\n\nFixes #{issue_number}"
         )
 
-    guide = build_pr_guide(owner, repo, issue_number, me, branch, commit, default_branch)
+    guide = build_pr_guide(owner, repo, issue_number, me, branch, commit, default_branch, contributing_path(tree))
 
     return PRPilotResult(
         owner=owner,
@@ -681,6 +723,7 @@ def analyze_pr_issue(
         fetched_from_github=fetched_from_github,
         default_branch=default_branch,
         files_read=files_read,
+        warnings=notes,
     )
 
 
@@ -729,6 +772,17 @@ def prune_pr_pilot_workspaces(
     return removed
 
 
+def _patch_text(patch: str) -> str:
+    """The patch ending in exactly one newline of its own kind.
+
+    Its last line may be a blank context line, so spaces and CRLF endings must survive.
+    """
+    text = (patch or "").lstrip()
+    if not text:
+        return ""
+    return re.sub(r"(\r?\n)(?:\r?\n)+\Z", r"\1", text) if text.endswith("\n") else f"{text}\n"
+
+
 def execute_pr_pilot(
     issue_url: str,
     github_username: str = "",
@@ -774,12 +828,11 @@ def execute_pr_pilot(
     subprocess.run(["git", "checkout", "-B", branch_name], cwd=ws, check=True, capture_output=True, text=True)
 
     applied = False
-    # A diff may end with a blank context line (a lone space), which strip() would destroy.
-    clean_patch = (patch or "").lstrip().rstrip("\r\n")
+    clean_patch = _patch_text(patch)
     if clean_patch and ("diff --git" in clean_patch or "--- " in clean_patch):
         proc = subprocess.run(
             ["git", "apply", "--whitespace=nowarn", "--recount"],  # all or nothing: no .rej files
-            cwd=ws, input=clean_patch + "\n", text=True, capture_output=True,
+            cwd=ws, input=clean_patch.encode("utf-8"), capture_output=True,  # bytes: text mode rewrites newlines
         )
         if proc.returncode == 0:
             applied = True

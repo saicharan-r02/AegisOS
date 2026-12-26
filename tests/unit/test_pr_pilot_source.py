@@ -6,10 +6,10 @@ import subprocess
 import pytest
 
 from aegis_os import pr_pilot
-from aegis_os.integrations.github import GitHubIntegration
+from aegis_os.integrations.github import GitHubIntegration, GitHubIssue
 from aegis_os.pr_pilot_source import apply_edits, match_paths, mentioned_paths
 
-BOT = 'import json\n\n\ndef save(entries):\n    with open("log.json", "w") as f:\n        json.dump(entries, f)\n'
+BOT = 'import json\nimport os\n\n\ndef save(entries):\n    with open("log.json", "w") as f:\n        json.dump(entries, f)\n'
 FIND = '    with open("log.json", "w") as f:\n        json.dump(entries, f)\n'
 NEW = '    with open("log.tmp", "w") as f:\n        json.dump(entries, f)\n    os.replace("log.tmp", "log.json")\n'
 
@@ -238,3 +238,77 @@ def test_testing_claims_are_replaced_with_an_unchecked_list():
     assert "Tested it" not in cleaned
     assert "[x]" not in cleaned
     assert cleaned.count("Fixes #1") == 1
+
+
+def test_an_edit_without_a_path_goes_to_the_file_that_holds_its_lines():
+    sources = {"a.md": "# A\r\n\r\nold line\r\n", "b.md": "# B\r\n\r\nother\r\n"}
+
+    patch, problems = apply_edits(sources, list(sources), [("", "old line\n", "new line\n"), ("path: b.md", "other\n", "more\n")])
+
+    assert problems == []
+    assert "+++ b/a.md" in patch and "+++ b/b.md" in patch
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_a_missing_import_is_added(tmp_path, newline):
+    sources = {
+        "pkg/use.py": "from pkg.rules import Filter\n\n\ndef build():\n    return Filter([])\n".replace("\n", newline),
+        "pkg/rules.py": "DEFAULTS = ()\n\n\nclass Filter:\n    pass\n".replace("\n", newline),
+    }
+
+    patch, problems = apply_edits(sources, list(sources), [("pkg/use.py", "Filter([])\n", "Filter(DEFAULTS)\n")])
+
+    assert problems == []
+    _git_apply(tmp_path, sources, patch)
+    assert "from pkg.rules import Filter, DEFAULTS" in (tmp_path / "pkg/use.py").read_text()
+
+
+def test_a_name_that_cannot_be_imported_is_reported():
+    patch, problems = apply_edits({"a.py": "x = 1\n"}, ["a.py"], [("a.py", "x = 1\n", "x = missing\n")])
+
+    assert problems == ["After the edit, a.py uses missing but never imports or defines it."]
+
+
+def test_a_missing_standard_library_import_is_added(tmp_path):
+    original = '"""Doc."""\nimport json\n\n\ndef save(path):\n    json.dumps(path)\n'
+
+    patch, problems = apply_edits({"s.py": original}, ["s.py"], [("s.py", "json.dumps(path)", "os.replace(path, path)")])
+
+    assert problems == []
+    _git_apply(tmp_path, {"s.py": original}, patch)
+    assert (tmp_path / "s.py").read_text().startswith('"""Doc."""\nimport os\nimport json\n')
+
+
+def test_a_file_the_model_edits_is_read_even_if_the_issue_name_was_ambiguous():
+    files = {"a/bot.py": BOT, "b/bot.py": "x = 1\n", "util.py": "y = 2\n"}
+
+    class Client(GitHubIntegration):
+        def fetch_issue(self, url):
+            return GitHubIssue(owner="o", repo="r", number=1, title="t", body="See bot.py and util.py", html_url=url)
+
+        def fetch_default_branch(self, owner, repo):
+            return "main"
+
+        def list_files(self, owner, repo, branch):
+            return list(files)
+
+        def read_file(self, owner, repo, path, branch):
+            return files[path]
+
+    def model(prompt, provider="nvidia", model=None):
+        return {"summary": "s", "edits": [("a/bot.py", FIND, NEW)]}
+
+    result = pr_pilot.analyze_pr_issue("https://github.com/o/r/issues/1", github_client=Client(), llm_caller=model)
+
+    assert result.analysis["patch"].startswith("diff --git a/a/bot.py")
+    assert result.files_read == ["util.py", "a/bot.py"]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_the_patch_still_applies_after_run_the_fix_tidies_it(tmp_path, newline):
+    original = "a — é\nb\nc\n\n".replace("\n", newline)
+    patch, problems = apply_edits({"doc.md": original}, ["doc.md"], [("doc.md", "b\n", "B\n")])
+
+    assert problems == []
+    _git_apply(tmp_path, {"doc.md": original}, pr_pilot._patch_text(patch + "\n\n"))
+    assert (tmp_path / "doc.md").read_bytes().decode() == original.replace("b", "B")

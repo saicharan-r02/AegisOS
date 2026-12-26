@@ -92,6 +92,17 @@ export function Results({ run, config }: Props) {
         </div>
       </header>
 
+      {!!response.warnings?.length && (
+        <div className="alert warn" role="status">
+          <strong>Check before you send this</strong>
+          <ul>
+            {response.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <nav className="seam-nav" aria-label="Result sections">
         {PARTS.map((part) => (
           <button

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ast
+import builtins
 import difflib
 import logging
 import re
+import sys
 import warnings
 from collections.abc import Iterable, Sequence
 from pathlib import PurePosixPath
@@ -96,6 +99,97 @@ def _compiles(path: str, content: str) -> bool:
     return True
 
 
+_MODULE_NAMES = frozenset(dir(builtins)) | {
+    "__annotations__", "__builtins__", "__cached__", "__class__", "__doc__", "__file__", "__loader__",
+    "__module__", "__name__", "__package__", "__path__", "__qualname__", "__spec__", "WindowsError",
+}
+
+
+def _unbound_names(code: str) -> set[str]:
+    """Names a Python file reads but never defines or imports anywhere in it."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return set()
+    bound = set(_MODULE_NAMES)
+    used: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if any(alias.name == "*" for alias in node.names):
+                return set()
+            bound.update(alias.asname or alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.Name):
+            (used if isinstance(node.ctx, ast.Load) else bound).add(node.id)
+        elif isinstance(node, ast.arg):
+            bound.add(node.arg)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            bound.update(node.names)
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            bound.add(node.rest)
+        else:
+            declared = getattr(node, "name", None)  # functions, classes, except clauses, match and type names
+            if isinstance(declared, str):
+                bound.add(declared)
+    return used - bound
+
+
+def _defines(content: str, name: str) -> bool:
+    try:
+        body = ast.parse(content).body
+    except (SyntaxError, ValueError):
+        return False
+    for node in body:
+        if getattr(node, "name", None) == name:
+            return True
+        targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
+        if any(isinstance(target, ast.Name) and target.id == name for target in targets):
+            return True
+    return False
+
+
+def _add_import(content: str, name: str, sources: dict[str, str], target: str) -> str | None:
+    """``content`` with ``name`` added to an import it already has from the module that defines it."""
+    modules = [
+        path[: -len(".py")].replace("/", ".")
+        for path, text in sources.items()
+        if path != target and path.endswith(".py") and _defines(text, name)
+    ]
+    newline = "\r\n" if "\r\n" in content else "\n"
+    for line in re.finditer(r"^from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|[\w \t,]+?)[ \t]*(?=\r?$)", content, re.MULTILINE):
+        wanted = line.group(1).lstrip(".")
+        if not any(module == wanted or module.endswith(f".{wanted}") for module in modules):
+            continue
+        names = [part.strip() for part in line.group(2).strip("()").split(",") if part.strip()]
+        statement = f"from {line.group(1)} import {', '.join([*names, name])}"
+        if len(statement) > 88 or line.group(2).startswith("("):
+            listed = "".join(f"    {item},{newline}" for item in [*names, name])
+            statement = f"from {line.group(1)} import ({newline}{listed})"
+        return content[: line.start()] + statement + content[line.end() :]
+    return None
+
+
+def _add_module_import(content: str, name: str) -> str | None:
+    """``content`` with ``import name`` added, when ``name`` is a standard library module it uses."""
+    if name not in sys.stdlib_module_names or not re.search(rf"(?<![\w.]){re.escape(name)}\.\w", content):
+        return None
+    newline = "\r\n" if "\r\n" in content else "\n"
+    first = re.search(r"^(?:import|from)[ \t]+(?!__future__)", content, re.MULTILINE)
+    at = first.start() if first else 0
+    return f"{content[:at]}import {name}{newline}{content[at:]}"
+
+
+def _file_holding(sources: dict[str, str], find: str) -> str:
+    """The one source file that contains these lines, or "" if none or several do."""
+    holders = [
+        path
+        for path, content in sources.items()
+        if _find(content, find.replace("\n", "\r\n") if "\r\n" in content else find) is not None
+    ]
+    return holders[0] if len(holders) == 1 else ""
+
+
 def make_diff(path: str, old: str, new: str) -> str:
     def lines(text: str) -> list[str]:
         return re.findall(r"[^\n]*\n|[^\n]+\Z", text)
@@ -113,9 +207,14 @@ def apply_edits(sources: dict[str, str], tree: Sequence[str], edits: Sequence[Ed
     changed: dict[str, str] = {}
     problems: list[str] = []
     for path, find, replace in edits:
-        path = path.strip().strip("`'\"")
+        path = re.sub(r"^(?:path|file)[ \t]*:[ \t]*", "", path.strip(), flags=re.IGNORECASE).strip("`'\"")
         if not path and len(sources) == 1:
             path = next(iter(sources))
+        if not path and find.strip():
+            path = _file_holding(sources, find)
+            if not path:
+                problems.append("An EDIT block has no file path.")
+                continue
         parts = PurePosixPath(path).parts
         if not parts or path.startswith("/") or ".." in parts or parts[0] == ".git":
             problems.append(f"{path!r} is not a path inside the repository.")
@@ -148,6 +247,13 @@ def apply_edits(sources: dict[str, str], tree: Sequence[str], edits: Sequence[Ed
         old = sources.get(path, "")
         if path.endswith(".py") and not _compiles(path, new) and (not old or _compiles(path, old)):
             problems.append(f"After the edit, {path} has a Python syntax error.")
+        if path.endswith(".py") and old and _compiles(path, new):
+            for name in sorted(_unbound_names(new) - _unbound_names(old)):
+                imported = _add_import(new, name, sources, path) or _add_module_import(new, name)
+                if imported is None:
+                    problems.append(f"After the edit, {path} uses {name} but never imports or defines it.")
+                else:
+                    new = imported
         diffs.append(make_diff(path, old, new))
     patch = "".join(diffs)
     if not patch and not problems:

@@ -134,6 +134,7 @@ class PRPilotAnalyzeResponse(BaseModel):
     fetched_from_github: bool = False
     default_branch: str = "main"
     files_read: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class PRPilotExecuteRequest(BaseModel):

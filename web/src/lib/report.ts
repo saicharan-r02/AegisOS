@@ -14,6 +14,7 @@ export function toMarkdown(run: Run, draft: PrDraft): string {
   const tests = asText(a.tests)
   return (
     `# ${response.owner}/${response.repo} #${response.issue_number}\n\n${response.issue_url}\n\n` +
+    list('Check before you send this', response.warnings) +
     `## Summary\n${asText(a.summary)}\n\n## Root cause\n${asText(a.rootCause)}\n\n` +
     list('Affected files', a.affected) +
     list('Plan', a.plan) +

@@ -43,6 +43,7 @@ export interface AnalyzeResponse {
   fetched_from_github: boolean
   default_branch?: string
   files_read?: string[]
+  warnings?: string[]
 }
 
 export interface ServerConfig {

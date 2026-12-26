@@ -27,6 +27,10 @@ class GitHubIssue:
     body: str
     html_url: str
     comments: list[str] = field(default_factory=list)
+    state: str = "open"
+    labels: list[str] = field(default_factory=list)
+    assignees: list[str] = field(default_factory=list)
+    blocked_by: list[int] = field(default_factory=list)
 
 
 class GitHubAPIError(RuntimeError):
@@ -134,6 +138,10 @@ class GitHubIntegration:
                 body=data.get("body", "") or "(No description provided)",
                 html_url=url,
                 comments=comments,
+                state=str(data.get("state") or "open"),
+                labels=[str(item["name"]) for item in data.get("labels") or [] if isinstance(item, dict) and item.get("name")],
+                assignees=[str(item["login"]) for item in data.get("assignees") or [] if isinstance(item, dict) and item.get("login")],
+                blocked_by=self._open_blockers(owner, repo, number),
             )
         except Exception as exc:
             logger.warning("Failed to fetch issue from GitHub API: %s; using fallback.", exc)
@@ -147,6 +155,26 @@ class GitHubIntegration:
                 html_url=url,
                 comments=[],
             )
+
+    def _open_blockers(self, owner: str, repo: str, number: int) -> list[int]:
+        try:
+            data = self._api_request("GET", f"/repos/{owner}/{repo}/issues/{number}/dependencies/blocked_by")
+        except Exception as exc:
+            logger.debug("Could not read what blocks %s/%s#%d: %s", owner, repo, number, exc)
+            return []
+        if not isinstance(data, list):
+            return []
+        return [int(item["number"]) for item in data if isinstance(item, dict) and item.get("state") == "open"]
+
+    def ref_exists(self, owner: str, repo: str, ref: str) -> bool | None:
+        """Whether a tag, branch or commit is there. None when GitHub cannot say."""
+        try:
+            self._api_request("GET", f"/repos/{owner}/{repo}/commits/{quote(ref, safe='')}")
+        except GitHubAPIError as exc:
+            return False if exc.status in {404, 422} else None
+        except Exception:
+            return None
+        return True
 
     def list_files(self, owner: str, repo: str, branch: str) -> list[str]:
         """Every file path on ``branch``. GitHub shortens the list for very large repositories."""

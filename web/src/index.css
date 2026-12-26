@@ -201,11 +201,12 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .alert { padding: 11px 14px; border: 1px solid var(--line-strong); border-left-width: 3px; border-radius: 6px; font-size: 0.875rem; overflow-wrap: anywhere; }
 .alert p { margin-top: 4px; }
 .alert pre { margin: 8px 0 0; white-space: pre-wrap; }
+.alert ul { margin: 4px 0 0; padding-left: 18px; }
 .alert.bad { background: var(--bad-soft); border-left-color: var(--bad); }
 .alert.ok { background: var(--ok-soft); border-left-color: var(--ok); }
 .alert.info { background: var(--info-soft); border-left-color: var(--info); }
 .alert.warn { background: var(--warn-soft); border-left-color: var(--warn); }
-.results > .alert { margin-bottom: 18px; }
+.results > .alert { margin: 12px 0 18px; }
 
 /* Code and diff */
 .code { margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-sunken); overflow: hidden; }
