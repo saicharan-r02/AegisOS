@@ -1,74 +1,90 @@
+import { ArrowRight, GitPullRequestArrow } from 'lucide-react'
 import { useState } from 'react'
-import type { PointerEvent } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
 import type { FormValues } from '../hooks/useAnalysis.ts'
-import { StageTracker } from './StageTracker.tsx'
+import { parseIssueForm } from '../lib/format.ts'
+import { load, save } from '../lib/storage.ts'
 
 interface Props {
   loading: boolean
   error: string
-  step: number | null
+  initialUrl: string
   onSubmit: (values: FormValues) => void
 }
 
-function tiltOnMove(event: PointerEvent<HTMLDivElement>) {
-  const card = event.currentTarget
-  const rect = card.getBoundingClientRect()
-  const rotateX = ((event.clientY - rect.top) / rect.height - 0.5) * -3
-  const rotateY = ((event.clientX - rect.left) / rect.width - 0.5) * 4
-  card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`
-}
+const USERNAME_KEY = 'prpilot.username'
+const TEXT_LIMIT = 100_000
 
-function resetTilt(event: PointerEvent<HTMLDivElement>) {
-  event.currentTarget.style.transform = ''
-}
-
-export function IssueForm({ loading, error, step, onSubmit }: Props) {
-  const [url, setUrl] = useState('')
-  const [username, setUsername] = useState('')
+export function IssueForm({ loading, error, initialUrl, onSubmit }: Props) {
+  const [url, setUrl] = useState(initialUrl)
+  const [username, setUsername] = useState(() => load(USERNAME_KEY, ''))
   const [issueText, setIssueText] = useState('')
+  const parsed = parseIssueForm(url, username, '')
+
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault()
+    if (loading) return
+    save(USERNAME_KEY, username.trim())
+    onSubmit({ url, username, issueText })
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit()
+  }
 
   return (
-    <div className="card" id="form" onPointerMove={tiltOnMove} onPointerLeave={resetTilt}>
-      <div className="row">
-        <div>
-          <label htmlFor="url">GitHub issue URL</label>
-          <input
-            id="url"
-            placeholder="https://github.com/owner/repo/issues/123"
-            autoComplete="off"
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="me">Your GitHub username</label>
-          <input
-            id="me"
-            placeholder="optional"
-            autoComplete="off"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-          />
-        </div>
+    <form className="form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
+      <div className="field">
+        <label htmlFor="url">GitHub issue link</label>
+        <input id="url" type="url" placeholder="https://github.com/owner/repo/issues/123" autoComplete="off" spellCheck={false} value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} aria-describedby="url-preview" />
+        <p id="url-preview" className="preview" aria-live="polite">
+          {parsed ? (
+            <>
+              <GitPullRequestArrow size={13} aria-hidden="true" />
+              <code>
+                {parsed.owner}/{parsed.repo} #{parsed.number}
+              </code>
+            </>
+          ) : url.trim() ? (
+            'Not an issue or pull request link yet.'
+          ) : (
+            'Issue and pull request links both work.'
+          )}
+        </p>
       </div>
-      <label htmlFor="txt">Issue text and relevant code</label>
-      <textarea
-        id="txt"
-        placeholder="Paste the issue title, description, error logs, and the file(s) where the bug lives — or leave blank to auto-fetch from GitHub."
-        value={issueText}
-        onChange={(event) => setIssueText(event.target.value)}
-      />
-      <div className="hint">
-        Leave blank to auto-fetch the issue from GitHub, or paste extra code and logs for a sharper patch. The link
-        supplies the repo, issue number and every command in your PR guide.
+
+      <div className="field">
+        <label htmlFor="me">
+          Your GitHub username <span className="optional">optional</span>
+        </label>
+        <input id="me" placeholder="octocat" autoComplete="username" spellCheck={false} value={username} maxLength={39} onChange={(e) => setUsername(e.target.value)} />
       </div>
-      <button className="go" id="go" type="button" disabled={loading} onClick={() => onSubmit({ url, username, issueText })}>
-        {loading ? 'Analyzing…' : 'Analyze & solve issue'}
+
+      <div className="field">
+        <label htmlFor="txt">
+          Code, logs or issue text <span className="optional">optional</span>
+        </label>
+        <textarea id="txt" rows={7} spellCheck={false} maxLength={TEXT_LIMIT} placeholder="Paste the file where the bug lives for a more accurate patch. Leave empty to read the issue from GitHub." value={issueText} onChange={(e) => setIssueText(e.target.value)} />
+        {issueText.length > 0 && (
+          <p className="count">
+            {issueText.length.toLocaleString()} characters
+            {issueText.length > 24_000 && '. Only the first 24,000 are sent to the model.'}
+          </p>
+        )}
+      </div>
+
+      {error && (
+        <p className="alert bad" role="alert">
+          {error}
+        </p>
+      )}
+
+      <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
+        {loading ? 'Analyzing…' : 'Analyze issue'}
+        {!loading && <ArrowRight size={15} aria-hidden="true" />}
       </button>
-      <StageTracker step={step} />
-      <div id="err" style={error ? { display: 'block' } : undefined}>
-        {error}
-      </div>
-    </div>
+      <p className="kbd-hint">
+        <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd>
+      </p>
+    </form>
   )
 }

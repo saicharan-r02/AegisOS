@@ -42,7 +42,8 @@ AegisOS is engineered on the principle of **deterministic in-code security isola
 ### 1.6 API Access Control & Container Trust
 - **API Authentication**: API auth is opt-in via `AEGIS_API_TOKEN` (`X-Aegis-Token` header; the code also accepts a `?token=` query parameter, which can leak into logs); `/api/events` WebSocket, `/docs`, and static pages are exempt.
 - **Network & Rate Limiting**: In-memory rate limiting is applied per client IP; default server bind is `127.0.0.1`. Do not expose the server publicly without a token and a reverse proxy.
-- **Docker Mount Security**: Note that `docker-compose.yml` mounts `/var/run/docker.sock` and the project folder (host-level Docker access): run only on trusted local machines.
+- **Docker Mount Security**: `docker-compose.yml` mounts the project folder and runs as root for local development. The port is bound to `127.0.0.1`; run it only on a machine you trust.
+- **PR Pilot execute**: allowed only from the same machine, or with `AEGIS_PR_PILOT_TOKEN` in the `X-Aegis-Token` header.
 
 ---
 

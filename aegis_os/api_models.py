@@ -104,11 +104,11 @@ class MissionControlActionResponse(BaseModel):
     success: bool
     message: str
 class PRPilotAnalyzeRequest(BaseModel):
-    issue_url: str
-    github_username: str | None = None
-    issue_text: str = ""
+    issue_url: str = Field(max_length=500)
+    github_username: str | None = Field(default=None, max_length=60)
+    issue_text: str = Field(default="", max_length=100_000)
     provider: Literal["nvidia"] = "nvidia"
-    model: str | None = None
+    model: str | None = Field(default=None, max_length=120)
 
 
 class PRPilotGuideStepSchema(BaseModel):
@@ -132,20 +132,30 @@ class PRPilotAnalyzeResponse(BaseModel):
     pr_body: str
     ai_error: str = ""
     fetched_from_github: bool = False
+    default_branch: str = "main"
+    files_read: list[str] = Field(default_factory=list)
 
 
 class PRPilotExecuteRequest(BaseModel):
-    issue_url: str
-    github_username: str = ""
-    branch: str = ""
-    commit_message: str = ""
-    pr_title: str = ""
-    pr_body: str = ""
-    patch: str = ""
-    tests: str = ""
-    summary: str = ""
-    root_cause: str = ""
-    affected_files: list[str] = Field(default_factory=list)
+    issue_url: str = Field(max_length=500)
+    github_username: str = Field(default="", max_length=60)
+    branch: str = Field(default="", max_length=100)
+    commit_message: str = Field(default="", max_length=2_000)
+    pr_title: str = Field(default="", max_length=300)
+    pr_body: str = Field(default="", max_length=60_000)
+    patch: str = Field(default="", max_length=400_000)
+    tests: str = Field(default="", max_length=200_000)
+    summary: str = Field(default="", max_length=10_000)
+    root_cause: str = Field(default="", max_length=20_000)
+    affected_files: list[str] = Field(default_factory=list, max_length=50)
+
+
+class PRPilotConfigResponse(BaseModel):
+    """What this server can do, as booleans only. No secret values."""
+
+    llm_configured: bool
+    github_token_configured: bool
+    execute: Literal["token", "local", "disabled"]
 
 
 class PRPilotExecuteResponse(BaseModel):

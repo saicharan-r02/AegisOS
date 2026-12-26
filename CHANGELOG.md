@@ -6,6 +6,14 @@ All notable changes to AegisOS are documented in this file in accordance with [K
 
 ## [Unreleased]
 
+### Security
+- PR Pilot `execute` was open to anyone who could reach the server. It now needs the same machine or `AEGIS_PR_PILOT_TOKEN`.
+- Model-supplied file paths can no longer point outside the cloned repository.
+- Tokens are removed from git error output; security headers and a Content-Security-Policy were added; analyze calls are rate limited.
+
+### Changed (interface)
+- New PR Pilot interface: an interactive front page where a sample bug is stitched up, and a single-page result. three.js is no longer used.
+
 ### Fixed
 - `.gitignore` no longer hides `aegis_os/workspace/` or the `adv-01` fixture `.env`.
 - Added missing `subprocess` import in `aegis_os/orchestration/adaptive.py` (workspace-change detection now works).

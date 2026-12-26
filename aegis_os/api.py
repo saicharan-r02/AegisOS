@@ -35,6 +35,7 @@ from aegis_os.api_models import (
     MissionStepsResponse,
     PRPilotAnalyzeRequest,
     PRPilotAnalyzeResponse,
+    PRPilotConfigResponse,
     PRPilotExecuteRequest,
     PRPilotExecuteResponse,
 )
@@ -47,6 +48,7 @@ from aegis_os.kernel.state_machine import MissionOrchestrator, StateMachine
 from aegis_os.memory.recorder import record_mission_episode
 from aegis_os.memory.store import MemoryStore
 from aegis_os.pr_pilot import analyze_pr_issue, execute_pr_pilot, prune_pr_pilot_workspaces
+from aegis_os.pr_pilot_access import authorize_execute, execute_mode, limit_analyze, token_matches
 from aegis_os.pr_pilot_store import (
     submit_analysis_save,
     submit_execution_save,
@@ -171,10 +173,36 @@ _allowed_origins=os.getenv(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins if "*" not in _allowed_origins else ["*"],
-    allow_credentials=True,
+    # Browsers refuse "any origin" together with credentials, and this API uses none.
+    allow_credentials="*" not in _allowed_origins,
     allow_methods=["*"],
     allow_headers=["*"]
 )
+
+_UI_CSP = (
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+    "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    path = request.url.path
+    # The interactive API docs load their assets from a CDN, so they keep the default policy.
+    if path == "/pr-pilot" or path.startswith("/assets/"):
+        response.headers.setdefault("Content-Security-Policy", _UI_CSP)
+    return response
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz() -> dict[str, str]:
+    """Liveness probe. Outside /api so it needs no token."""
+    return {"status": "ok"}
+
 
 @app.middleware("http")
 async def security_and_rate_limit_middleware(request: Request, call_next):
@@ -195,7 +223,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     configured_token = os.getenv("AEGIS_API_TOKEN")
     if configured_token:
         provided_token = request.headers.get("X-Aegis-Token") or request.query_params.get("token")
-        if not provided_token or provided_token != configured_token:
+        if not token_matches(provided_token, configured_token):
             return JSONResponse(
                 status_code=401, content={"detail": "Invalid or missing X-Aegis-Token header"}
             )
@@ -974,7 +1002,8 @@ def _execute_and_prune(**kwargs: Any) -> dict[str, Any]:
 
 
 @app.post("/api/pr-pilot/analyze", response_model=PRPilotAnalyzeResponse)
-async def pr_pilot_analyze(req: PRPilotAnalyzeRequest):
+async def pr_pilot_analyze(req: PRPilotAnalyzeRequest, request: Request):
+    limit_analyze(request)
     try:
         result = await asyncio.to_thread(
             analyze_pr_issue,
@@ -990,8 +1019,18 @@ async def pr_pilot_analyze(req: PRPilotAnalyzeRequest):
     submit_analysis_save(response.model_dump(mode="json"))
     return response
 
+@app.get("/api/pr-pilot/config", response_model=PRPilotConfigResponse)
+def pr_pilot_config(request: Request) -> PRPilotConfigResponse:
+    return PRPilotConfigResponse(
+        llm_configured=bool(os.getenv("NVIDIA_API_KEY", "").strip()),
+        github_token_configured=bool(os.getenv("GITHUB_TOKEN", "").strip()),
+        execute=execute_mode(request),
+    )
+
+
 @app.post("/api/pr-pilot/execute", response_model=PRPilotExecuteResponse)
-async def pr_pilot_execute(req: PRPilotExecuteRequest) -> PRPilotExecuteResponse:
+async def pr_pilot_execute(req: PRPilotExecuteRequest, request: Request) -> PRPilotExecuteResponse:
+    authorize_execute(request)
     request_data = req.model_dump()
     try:
         result = await asyncio.to_thread(

@@ -1,5 +1,5 @@
-// Backend passes LLM JSON through as dict[str, Any], so every value is unknown
-// and must go through lib/format.ts helpers before rendering.
+// The backend passes model JSON through as dict[str, Any], so every value is unknown
+// and must go through the lib/format.ts helpers before rendering.
 export interface Analysis {
   kind?: unknown
   difficulty?: unknown
@@ -41,6 +41,14 @@ export interface AnalyzeResponse {
   pr_body: string
   ai_error: string
   fetched_from_github: boolean
+  default_branch?: string
+  files_read?: string[]
+}
+
+export interface ServerConfig {
+  llm_configured: boolean
+  github_token_configured: boolean
+  execute: 'token' | 'local' | 'disabled'
 }
 
 export interface ExecuteRequest {
@@ -75,4 +83,13 @@ export interface IssueContext {
   username: string
   url: string
   issueText: string
+}
+
+/** One analysis as shown on screen. */
+export interface Run {
+  id: string
+  at: number
+  response: AnalyzeResponse
+  context: IssueContext
+  sample?: boolean
 }

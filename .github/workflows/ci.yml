@@ -42,6 +42,7 @@ jobs:
           cd web
           npm ci
           npm run lint
+          npm test
           npm run build
 
   test-suite:
@@ -70,4 +71,4 @@ jobs:
           python -m pytest tests/unit/test_adversarial_security.py tests/unit/test_command_policy.py -v
       - name: Run Full Unit & Integration Suite with Coverage
         run: |
-          python -m pytest tests/ -v --cov=aegis_os/kernel --cov=aegis_os/sandbox --cov=aegis_os/tools --cov-report=term-missing
+          python -m pytest tests/ -v --cov=aegis_os/kernel --cov=aegis_os/sandbox --cov=aegis_os/tools --cov-report=term-missing

@@ -330,6 +330,7 @@ def test_other_pages_stay_fast_while_the_database_hangs(
     client: TestClient, hung_store: _HungStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(api, "analyze_pr_issue", lambda **_: _Analysis(_analysis_response(None)))
+    monkeypatch.setenv("AEGIS_PR_PILOT_ANALYZE_PER_MINUTE", "0")  # this test is about speed
 
     slowest = 0.0
     for _ in range(60):  # more runs than the web server has worker threads (40)
@@ -448,6 +449,15 @@ def test_rejected_analyze_request_is_not_saved(
     assert sqlite_store.recent(10) == []
 
 
+AUTH = {"X-Aegis-Token": "test-execute-token"}
+
+
+@pytest.fixture
+def execute_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AEGIS_API_TOKEN", raising=False)
+    monkeypatch.setenv("AEGIS_PR_PILOT_TOKEN", AUTH["X-Aegis-Token"])
+
+
 def _execute_result(workspace: Path) -> dict[str, Any]:
     return {
         "status": "COMMITTED_LOCAL",
@@ -461,6 +471,7 @@ def _execute_result(workspace: Path) -> dict[str, Any]:
     }
 
 
+@pytest.mark.usefixtures("execute_token")
 def test_execute_endpoint_saves_request_and_result(
     client: TestClient, sqlite_store: SqliteRunStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -468,7 +479,7 @@ def test_execute_endpoint_saves_request_and_result(
     monkeypatch.setattr(pr_pilot, "WORKSPACES_DIR", tmp_path / "workspaces")
 
     response = client.post(
-        "/api/pr-pilot/execute", json={"issue_url": ISSUE_URL, "patch": "--- a/x\n+++ b/x\n"}
+        "/api/pr-pilot/execute", json={"issue_url": ISSUE_URL, "patch": "--- a/x\n+++ b/x\n"}, headers=AUTH
     )
     _saved()
 
@@ -479,6 +490,7 @@ def test_execute_endpoint_saves_request_and_result(
     assert row["payload"]["result"]["changed_files"] == ["src/parser.py"]
 
 
+@pytest.mark.usefixtures("execute_token")
 def test_failed_execute_is_saved_with_its_error_and_still_returns_500(
     client: TestClient, sqlite_store: SqliteRunStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -488,7 +500,7 @@ def test_failed_execute_is_saved_with_its_error_and_still_returns_500(
     monkeypatch.setattr(api, "execute_pr_pilot", explode)
     monkeypatch.setattr(pr_pilot, "WORKSPACES_DIR", tmp_path / "workspaces")
 
-    response = client.post("/api/pr-pilot/execute", json={"issue_url": ISSUE_URL})
+    response = client.post("/api/pr-pilot/execute", json={"issue_url": ISSUE_URL}, headers=AUTH)
     _saved()
 
     assert response.status_code == 500
@@ -497,6 +509,7 @@ def test_failed_execute_is_saved_with_its_error_and_still_returns_500(
     assert (row["status"], row["payload"]["error"]) == ("FAILED", "git clone failed")
 
 
+@pytest.mark.usefixtures("execute_token")
 def test_execute_with_invalid_input_is_a_400_and_not_saved(
     client: TestClient, sqlite_store: SqliteRunStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -506,13 +519,14 @@ def test_execute_with_invalid_input_is_a_400_and_not_saved(
     monkeypatch.setattr(api, "execute_pr_pilot", reject)
     monkeypatch.setattr(pr_pilot, "WORKSPACES_DIR", tmp_path / "workspaces")
 
-    response = client.post("/api/pr-pilot/execute", json={"issue_url": "nope"})
+    response = client.post("/api/pr-pilot/execute", json={"issue_url": "nope"}, headers=AUTH)
     _saved()
 
     assert response.status_code == 400
     assert sqlite_store.recent(10) == []
 
 
+@pytest.mark.usefixtures("execute_token")
 def test_execute_reports_when_the_clone_was_removed_after_the_run(
     client: TestClient, sqlite_store: SqliteRunStore, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -524,7 +538,7 @@ def test_execute_reports_when_the_clone_was_removed_after_the_run(
     monkeypatch.setenv("AEGIS_PR_PILOT_KEEP_WORKSPACES", "0")
     monkeypatch.setattr(api, "execute_pr_pilot", lambda **_: _execute_result(clone))
 
-    response = client.post("/api/pr-pilot/execute", json={"issue_url": ISSUE_URL})
+    response = client.post("/api/pr-pilot/execute", json={"issue_url": ISSUE_URL}, headers=AUTH)
     _saved()
 
     assert response.json()["workspace_path"] == "(removed after the run)"

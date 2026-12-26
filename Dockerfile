@@ -25,6 +25,12 @@ COPY --from=frontend-builder /app/aegis_os/static /app/aegis_os/static
 
 RUN pip install --no-cache-dir -e .
 
+# Run as an ordinary user, with only the folders the app writes to owned by it.
+RUN useradd --create-home --uid 10001 aegis \
+    && mkdir -p /app/.aegis /app/workspaces /workspace \
+    && chown -R aegis:aegis /app /workspace
+USER aegis
+
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONUTF8=1
 ENV AEGIS_WORKSPACE=/workspace
@@ -33,7 +39,7 @@ VOLUME ["/workspace", "/app/.aegis"]
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8000/api/missions || exit 1
+    CMD curl -f http://localhost:8000/healthz || exit 1
 
 ENTRYPOINT ["aegis"]
 CMD ["server", "--host", "0.0.0.0", "--port", "8000"]

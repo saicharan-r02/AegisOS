@@ -1,57 +1,62 @@
 import { asItems, asText, itemText } from '../../lib/format.ts'
-import type { Analysis } from '../../types.ts'
+import type { AnalyzeResponse } from '../../types.ts'
 
-interface Props {
-  analysis: Analysis | null
-  aiError: string
-}
-
-function ItemList({ ordered, items }: { ordered?: boolean; items: unknown[] }) {
-  const Tag = ordered ? 'ol' : 'ul'
-  return (
-    <Tag>
-      {items.map((item, index) => (
-        <li key={index}>{itemText(item)}</li>
-      ))}
-    </Tag>
-  )
-}
-
-function Section({ title, value, ordered }: { title: string; value: unknown; ordered?: boolean }) {
+function List({ title, value, ordered }: { title: string; value: unknown; ordered?: boolean }) {
   const items = asItems(value)
   if (items.length === 0) return null
+  const Tag = ordered ? 'ol' : 'ul'
   return (
-    <>
-      <h3>{title}</h3>
-      <ItemList ordered={ordered} items={items} />
-    </>
+    <section className="block">
+      <h2>{title}</h2>
+      <Tag className={ordered ? 'steps' : 'plain'}>
+        {items.map((item, index) => (
+          <li key={index}>{itemText(item)}</li>
+        ))}
+      </Tag>
+    </section>
   )
 }
 
-export function AnalysisPane({ analysis, aiError }: Props) {
+export function AnalysisPane({ response }: { response: AnalyzeResponse }) {
+  const analysis = response.analysis
+  if (!analysis) {
+    return (
+      <div className="alert warn">
+        <strong>No analysis this time.</strong> {response.ai_error || 'The model did not return a result.'} The checklist and pull request text are still ready to use.
+      </div>
+    )
+  }
+  const affected = asItems(analysis.affected)
   return (
-    <div>
-      {aiError && (
-        <div className="note">{`AI analysis wasn’t available (${aiError}). Your PR guide below is still complete.`}</div>
-      )}
-      {analysis && (
-        <>
-          <span className="badge">{asText(analysis.kind) || 'issue'}</span>
-          <span className="badge">{asText(analysis.difficulty) || '?'}</span>
-          <h3>Summary</h3>
-          <p>{asText(analysis.summary)}</p>
-          <h3>Root cause</h3>
-          <p>{asText(analysis.rootCause)}</p>
-          <Section title="Likely affected files" value={analysis.affected} />
-          <Section title="Fix plan" value={analysis.plan} ordered />
-          <Section title="Risks" value={analysis.risks} />
-          <Section title="Confirm with maintainers" value={analysis.questions} />
-          <div className="note">
-            Verify this patch against the real repository code before committing. The model only sees what was
-            provided.
-          </div>
-        </>
-      )}
+    <div className="analysis">
+      <div>
+        <section className="block">
+          <h2>Summary</h2>
+          <p>{asText(analysis.summary) || 'Not provided.'}</p>
+        </section>
+        <section className="block cause">
+          <h2>Root cause</h2>
+          <p>{asText(analysis.rootCause) || 'Not provided.'}</p>
+        </section>
+        <List title="Fix plan" value={analysis.plan} ordered />
+      </div>
+      <aside>
+        {affected.length > 0 && (
+          <section className="block">
+            <h2>Likely affected files</h2>
+            <ul className="files">
+              {affected.map((file, index) => (
+                <li key={index}>
+                  <code>{itemText(file)}</code>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <List title="Risks" value={analysis.risks} />
+        <List title="Ask the maintainers" value={analysis.questions} />
+        <p className="fineprint">The model only sees what was provided. Check the patch against the real code before you commit.</p>
+      </aside>
     </div>
   )
 }

@@ -9,8 +9,8 @@ export default defineConfig({
   build: {
     outDir: '../aegis_os/static',
     emptyOutDir: true,
-    // three.js is a lazy-loaded chunk (see OrbitScene), so its size does not block first paint.
-    chunkSizeWarningLimit: 600,
+    // The server's Content-Security-Policy does not allow data: fonts, so never inline them.
+    assetsInlineLimit: 0,
   },
   server: {
     proxy: {

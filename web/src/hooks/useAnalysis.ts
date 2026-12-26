@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, analyzeIssue } from '../api.ts'
+import { analyzeIssue } from '../api.ts'
 import { parseIssueForm, usernameForApi } from '../lib/format.ts'
-import { PROGRESS_STEPS, STEP_INTERVAL_MS } from '../stages.ts'
-import type { AnalyzeResponse, IssueContext } from '../types.ts'
-
-export type Phase = 'idle' | 'loading' | 'done' | 'error'
+import { forgetOldRuns } from '../lib/storage.ts'
+import type { Run } from '../types.ts'
 
 export interface FormValues {
   url: string
@@ -12,63 +10,61 @@ export interface FormValues {
   issueText: string
 }
 
-export interface AnalysisResult {
-  response: AnalyzeResponse
-  context: IssueContext
-  // Changes on every successful run so the result view starts fresh.
-  runId: number
-}
-
-const BAD_URL_MESSAGE = 'Paste a full GitHub issue URL, e.g. https://github.com/owner/repo/issues/123'
+export const BAD_URL_MESSAGE = 'Paste a full issue link, for example https://github.com/owner/repo/issues/123'
 
 export function useAnalysis() {
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [step, setStep] = useState<number | null>(null)
+  const [current, setCurrent] = useState<Run | null>(null)
+  const [loading, setLoading] = useState<{ owner: string; repo: string; number: string; startedAt: number } | null>(null)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<AnalysisResult | null>(null)
-  const runCounter = useRef(0)
+  const controller = useRef<AbortController | null>(null)
 
-  // Advance progress chips on a timer while the single POST request is in flight.
-  useEffect(() => {
-    if (phase !== 'loading') return
-    const timer = window.setInterval(() => {
-      setStep((current) => (current !== null && current < PROGRESS_STEPS.length - 1 ? current + 1 : current))
-    }, STEP_INTERVAL_MS)
-    return () => window.clearInterval(timer)
-  }, [phase])
+  useEffect(forgetOldRuns, [])
 
-  const run = useCallback(async (values: FormValues) => {
-    setError('')
-    const context = parseIssueForm(values.url, values.username, values.issueText)
-    if (!context) {
-      setError(BAD_URL_MESSAGE)
-      return
-    }
+  const run = useCallback(
+    async (values: FormValues) => {
+      setError('')
+      const context = parseIssueForm(values.url, values.username, values.issueText)
+      if (!context) {
+        setError(BAD_URL_MESSAGE)
+        return
+      }
+      controller.current?.abort()
+      const abort = new AbortController()
+      controller.current = abort
+      setLoading({ owner: context.owner, repo: context.repo, number: context.number, startedAt: Date.now() })
+      try {
+        const response = await analyzeIssue(
+          {
+            issue_url: context.url,
+            github_username: usernameForApi(context.username),
+            issue_text: context.issueText,
+            provider: 'nvidia',
+          },
+          abort.signal,
+        )
+        const result: Run = { id: `${Date.now()}`, at: Date.now(), response, context }
+        setCurrent(result)
+      } catch (err) {
+        if (abort.signal.aborted) return
+        setError(err instanceof Error ? err.message : 'Analysis failed')
+      } finally {
+        if (controller.current === abort) setLoading(null)
+      }
+    },
+    [],
+  )
 
-    setPhase('loading')
-    setStep(0)
-    setResult(null)
-    try {
-      const response = await analyzeIssue({
-        issue_url: context.url,
-        github_username: usernameForApi(context.username),
-        issue_text: context.issueText,
-        provider: 'nvidia',
-      })
-      runCounter.current += 1
-      setStep(PROGRESS_STEPS.length)
-      setResult({ response, context, runId: runCounter.current })
-      setPhase('done')
-    } catch (err) {
-      setStep(PROGRESS_STEPS.length)
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : `Cannot connect to AegisOS API backend (${(err instanceof Error && err.message) || 'error'})`,
-      )
-      setPhase('error')
-    }
+  const cancel = useCallback(() => {
+    controller.current?.abort()
+    setLoading(null)
   }, [])
 
-  return { phase, step, error, result, run }
+  const show = useCallback((selected: Run | null) => {
+    controller.current?.abort()
+    setLoading(null)
+    setError('')
+    setCurrent(selected)
+  }, [])
+
+  return { current, loading, error, run, cancel, show }
 }

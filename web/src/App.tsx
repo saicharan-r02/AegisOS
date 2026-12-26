@@ -1,58 +1,97 @@
 import { useEffect, useRef, useState } from 'react'
+import { getConfig } from './api.ts'
+import { Home } from './components/home/Home.tsx'
 import { IssueForm } from './components/IssueForm.tsx'
-import { OrbitScene } from './components/OrbitScene.tsx'
+import { Progress } from './components/Progress.tsx'
 import { Results } from './components/Results.tsx'
+import { TopBar } from './components/TopBar.tsx'
+import { Welcome } from './components/Welcome.tsx'
 import { useAnalysis } from './hooks/useAnalysis.ts'
-import type { SceneController } from './scene/createScene.ts'
-import { applyProgress, focusForScroll } from './stages.ts'
+import { useTheme } from './hooks/useTheme.ts'
+import { load } from './lib/storage.ts'
+import { SAMPLE_RUN } from './lib/sample.ts'
+import type { ServerConfig } from './types.ts'
+
+// A link such as /pr-pilot?issue=https://github.com/o/r/issues/1 pre-fills the form.
+const initialUrl = new URLSearchParams(window.location.search).get('issue') ?? ''
 
 export default function App() {
-  const [scene, setScene] = useState<SceneController | null>(null)
-  const { phase, step, error, result, run } = useAnalysis()
-  const resultsRef = useRef<HTMLDivElement>(null)
+  const { theme, toggle } = useTheme()
+  const [config, setConfig] = useState<ServerConfig | null>(null)
+  const { current, loading, error, run, cancel, show } = useAnalysis()
 
-  // Mirror progress onto the 3D scene (also catches up if the scene loads mid-run).
+  // "#bench" is the working screen; anything else is the front page. A hash keeps Back working.
+  const [page, setPage] = useState(() => (initialUrl || window.location.hash === '#bench' ? 'bench' : 'home'))
   useEffect(() => {
-    if (!scene || step === null) return
-    applyProgress(scene, step)
-    if (phase === 'error') scene.setMode('error')
-  }, [scene, step, phase])
+    const onHash = () => setPage(window.location.hash === '#bench' ? 'bench' : 'home')
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const open = (next: 'home' | 'bench') => {
+    window.location.hash = next === 'bench' ? 'bench' : ''
+    setPage(next)
+    window.scrollTo({ top: 0 })
+  }
+  const [quickUrl, setQuickUrl] = useState(initialUrl)
+  const analyzeNow = (url: string) => {
+    setQuickUrl(url)
+    open('bench')
+    void run({ url, username: load('prpilot.username', ''), issueText: '' })
+  }
 
-  // Shrink the scene to the corner once the user scrolls down to the results.
   useEffect(() => {
-    if (!scene || !result) return
-    const onScroll = () => scene.setFocus(focusForScroll())
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [scene, result])
+    const abort = new AbortController()
+    // Without it the Run fix section stays hidden; analyzing still works.
+    getConfig(abort.signal)
+      .then(setConfig)
+      .catch(() => {})
+    return () => abort.abort()
+  }, [])
 
+  // On narrow screens the form sits above the content, so bring new content into view.
+  const main = useRef<HTMLElement>(null)
+  const view = loading ? 'loading' : current?.id
   useEffect(() => {
-    if (result) resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [result])
+    if (!view) return
+    if (window.matchMedia('(max-width: 860px)').matches) main.current?.scrollIntoView({ block: 'start' })
+    else window.scrollTo({ top: 0 })
+  }, [view])
 
   return (
-    <>
-      <OrbitScene onReady={setScene} />
-      <div className="wrap">
-        <header>
-          <div className="logo">
-            <i></i>PR Pilot
-          </div>
-          <h1>
-            From GitHub issue to <span>merged-ready PR</span>
-          </h1>
-          <p>
-            Paste an issue link. PR Pilot finds the root cause, drafts the fix, and walks you through raising the pull
-            request step by step.
-          </p>
-        </header>
-
-        <IssueForm loading={phase === 'loading'} error={error} step={step} onSubmit={run} />
-
-        <div id="out" className="card" ref={resultsRef} style={result ? { display: 'block' } : undefined}>
-          {result && <Results key={result.runId} response={result.response} context={result.context} />}
-        </div>
+    <div className="app">
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <TopBar theme={theme} onToggleTheme={toggle} onHome={() => open('home')} />
+      {page === 'home' ? (
+        <main id="main" ref={main}>
+          <Home
+            theme={theme}
+            onAnalyze={analyzeNow}
+            onOpen={() => open('bench')}
+            onSample={() => {
+              show(SAMPLE_RUN)
+              open('bench')
+            }}
+          />
+        </main>
+      ) : (
+      <div className="layout">
+        <aside className="side">
+          <IssueForm loading={!!loading} error={error} initialUrl={quickUrl} onSubmit={run} />
+        </aside>
+        <main id="main" className="main" ref={main}>
+          {loading ? (
+            <Progress {...loading} onCancel={cancel} />
+          ) : current ? (
+            <Results key={current.id} run={current} config={config} />
+          ) : (
+            <Welcome onSample={() => show(SAMPLE_RUN)} />
+          )}
+        </main>
       </div>
-    </>
+      )}
+
+    </div>
   )
 }

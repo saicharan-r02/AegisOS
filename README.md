@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://aegisos-voyv.onrender.com/pr-pilot">
-    <img src="docs/images/pr-pilot-01-home.png" alt="PR Pilot home screen: paste a GitHub issue URL and click Analyze & solve issue" width="900">
+    <img src="docs/images/pr-pilot-01-home.png" alt="PR Pilot front page: torn code with a needle to stitch it, and a field for a GitHub issue link" width="900">
   </a>
 </p>
 
@@ -46,68 +46,38 @@
 
 ## 🛫 How PR Pilot Works
 
-Launch the server (`aegis server --port 8000`) and open `http://127.0.0.1:8000` (or `/pr-pilot`), or use the [live demo](https://aegisos-voyv.onrender.com/pr-pilot):
+Launch the server (`aegis server --port 8000`) and open `http://127.0.0.1:8000/pr-pilot`, or use the [live demo](https://aegisos-voyv.onrender.com/pr-pilot). The front page shows a sample bug you can sew up by dragging the needle.
 
-### 1. Paste a GitHub issue and analyze it
+| Sample bug, stitched | While it works |
+| --- | --- |
+| ![The sample code after stitching](docs/images/pr-pilot-02-stitched.png) | ![Analysis in progress](docs/images/pr-pilot-03-analyzing.png) |
 
-Paste a **GitHub Issue URL** (plus your optional GitHub username and any extra code or logs), then click **Analyze & solve issue** (`POST /api/pr-pilot/analyze`). PR Pilot fetches the issue from GitHub and diagnoses the root cause via NVIDIA NIM (`ProviderRouter`). While it works, the stage tracker and the 3D orbit scene follow along: *Reading the issue → Finding the root cause → Designing the fix → Writing the patch → Building your PR guide*.
+### 1. Paste a GitHub issue
 
-<p align="center">
-  <a href="docs/images/pr-pilot-02-analyzing.png">
-    <img src="docs/images/pr-pilot-02-analyzing.png" alt="PR Pilot analyzing an issue, with the stage tracker and orbit animation" width="900">
-  </a>
-</p>
+Paste an issue link, and optionally your GitHub username and any extra code or logs, then analyze (`POST /api/pr-pilot/analyze`). The server reads the issue from GitHub and asks the model, through NVIDIA NIM, for a cause and a patch. It also reads up to three source files that the issue or the model names, and builds the patch from the model's edits to those files, so that it applies with `git apply`. Pasted text is used as it is, without reading the repository.
 
-### 2. Review the four result tabs
+### 2. Read the result
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <a href="docs/images/pr-pilot-03-analysis.png"><img src="docs/images/pr-pilot-03-analysis.png" alt="Analysis tab: summary, root cause, likely affected files and fix plan" width="100%"></a>
-      <br><sub><strong>Analysis</strong> — classification, summary, root cause, likely affected files, fix plan, risks, and maintainer questions.</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="docs/images/pr-pilot-04-solution.png"><img src="docs/images/pr-pilot-04-solution.png" alt="Solution tab: proposed patch shown as a unified diff" width="100%"></a>
-      <br><sub><strong>Solution</strong> — the proposed patch / diff, plus the verification tests to add.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <a href="docs/images/pr-pilot-06-pr-guide.png"><img src="docs/images/pr-pilot-06-pr-guide.png" alt="PR Guide tab: numbered Git workflow with copyable commands" width="100%"></a>
-      <br><sub><strong>PR Guide</strong> — a 10-step Git workflow personalized with your GitHub username, branch name, and commit commands, each with a one-click <em>Copy</em>.</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="docs/images/pr-pilot-07-pr-text.png"><img src="docs/images/pr-pilot-07-pr-text.png" alt="PR Text tab: PR title, description, commit message and branch name" width="100%"></a>
-      <br><sub><strong>PR Text</strong> — ready-to-copy PR title, description, commit message, and branch name.</sub>
-    </td>
-  </tr>
-</table>
+One page, five parts: analysis, patch, tests, git checklist and pull request text. Everything in the pull request text can be edited.
 
-> The screenshots above come from a real run on [`intelowlproject/IntelOwl#4202`](https://github.com/intelowlproject/IntelOwl/issues/4202). Click any image to view it full size.
+| Analysis | Patch |
+| --- | --- |
+| ![Analysis](docs/images/pr-pilot-04-analysis.png) | ![Patch](docs/images/pr-pilot-05-patch.png) |
 
-### 3. Execute the fix with AegisOS
+The screenshots use a built-in example issue with stand-in replies, not a real repository.
 
-Click **Execute Autonomous Fix & Open PR via AegisOS** (`POST /api/pr-pilot/execute`). AegisOS shallow-clones the repo into `workspaces/`, checks out the fix branch, applies the drafted patch (`git apply`; if that fails it falls back to a single LLM edit pass over the affected files), runs a `py_compile` syntax check on the changed Python files, commits locally, and opens the GitHub PR when `GITHUB_TOKEN` and your fork are configured.
+### 3. Run the fix
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <a href="docs/images/pr-pilot-05-tests-execute.png"><img src="docs/images/pr-pilot-05-tests-execute.png" alt="Tests to add and the Execute Autonomous Fix button" width="100%"></a>
-      <br><sub>Generated tests and the <strong>Execute</strong> button at the bottom of the Solution tab.</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="docs/images/pr-pilot-08-execution-result.png"><img src="docs/images/pr-pilot-08-execution-result.png" alt="Execution result showing status COMMITTED_LOCAL, branch, commit hash and py_compile check" width="100%"></a>
-      <br><sub>Run result: status, branch, commit, changed files, and verification check.</sub>
-    </td>
-  </tr>
-</table>
+**Run the fix** (`POST /api/pr-pilot/execute`) shallow-clones the repository into `workspaces/`, creates the fix branch, applies the patch (`git apply`; if that fails, one model edit pass over the affected files), checks that changed Python files parse, commits, and opens a pull request when `GITHUB_TOKEN` and your fork are available. It does **not** run the project's tests.
+
+Because it acts with the server's GitHub token, the web page offers it only when opened on the machine running the server. A deployed site shows the analysis, patch, tests, checklist and pull request text, without **Run the fix**. API clients elsewhere need `AEGIS_PR_PILOT_TOKEN` in the `X-Aegis-Token` header.
 
 Every execute run ends in one of three statuses:
 
 | Status | Meaning |
 | :--- | :--- |
-| `PR_OPENED` | The branch was pushed to your fork and a pull request was opened. Requires `GITHUB_TOKEN` **and** your GitHub username (with a fork of the repo). The PR targets the `main` branch. |
-| `COMMITTED_LOCAL` | The patch was applied and committed on a local branch, but no PR was opened (for example, no username or token was provided). This is what the screenshot above shows. |
+| `PR_OPENED` | The branch was pushed to your fork and a pull request was opened. Requires `GITHUB_TOKEN` **and** your GitHub username (with a fork of the repo). The PR targets the repository's default branch. |
+| `COMMITTED_LOCAL` | The patch was applied and committed on a local branch, but no PR was opened (for example, no username or token was provided). |
 | `NO_CHANGES` | The patch could not be applied automatically, so nothing was committed; the workspace is kept for manual review. |
 
 The result panel shows `Workspace: (removed after the run)` once the clone has been pruned (see [run history & workspaces](#5-save-pr-pilot-runs-in-a-database-optional-recommended-when-deployed)).
@@ -148,7 +118,7 @@ docker build -f Dockerfile.sandbox-python -t aegis-sandbox-python:latest .
 Without Docker, you can use `aegis run ... --unsafe-local` (in-code command policy still applies).
 
 ### 3. Build the PR Pilot UI (once)
-The web UI is a Vite + React + TypeScript app in `web/` (with a three.js orbit scene). Node.js 20.19+ or 22.12+ is required (CI and the Docker image use Node 22). The build writes to `aegis_os/static/`, which is generated and git-ignored.
+The web UI is a Vite + React + TypeScript app in `web/`. Node.js 20.19+ or 22.12+ is required (CI and the Docker image use Node 22). The build writes to `aegis_os/static/`, which is generated and git-ignored.
 ```powershell
 cd web
 npm install
@@ -164,7 +134,7 @@ aegis server --port 8000
 
 Open `http://127.0.0.1:8000` in your browser. If the UI has not been built, `/pr-pilot` answers with `503` and the build command above.
 
-**UI development:** run `aegis server --port 8000` in one terminal and `npm run dev` inside `web/` in another. Vite serves the app on `http://localhost:5173` with hot reload and proxies `/api` to the API server. `npm run lint` and `npm run build` type-check and lint the UI; the Docker image and CI run the same build.
+**UI development:** run `aegis server --port 8000` in one terminal and `npm run dev` inside `web/` in another. Vite serves the app on `http://localhost:5173` with hot reload and proxies `/api` to the API server. `npm run lint`, `npm test` and `npm run build` lint, test and type-check the UI; the Docker image and CI run the same build.
 
 ### 5. Save PR Pilot runs in a database (optional, recommended when deployed)
 Every analyze and execute run is saved as one row in the `pr_pilot_runs` table. With no setup a local SQLite file (`.aegis/pr_pilot.db`) is used. On a host whose disk is wiped on restart (Render free), use PostgreSQL. [Neon](https://neon.com) has a free plan with no expiry.
@@ -192,7 +162,7 @@ Speed: a run is saved after its response has been sent, on two dedicated backgro
 ## 🚢 Deploy
 
 ### Render (what the [live demo](https://aegisos-voyv.onrender.com/pr-pilot) uses)
-The repo ships a [`render.yaml`](render.yaml) Blueprint: it builds the multi-stage [`Dockerfile`](Dockerfile) (React UI first, then the Python API), runs on the free plan, and health-checks `/api/missions`.
+The repo ships a [`render.yaml`](render.yaml) Blueprint: it builds the multi-stage [`Dockerfile`](Dockerfile) (React UI first, then the Python API), runs on the free plan, and health-checks `/healthz`.
 
 1. In Render, choose **New → Blueprint** and connect this repository.
 2. When prompted, set `NVIDIA_API_KEY` and `GITHUB_TOKEN` (both are declared with `sync: false`, so they are never stored in the repo).
@@ -202,7 +172,7 @@ The repo ships a [`render.yaml`](render.yaml) Blueprint: it builds the multi-sta
 ```bash
 docker compose up --build
 ```
-This serves PR Pilot on `http://localhost:8000` and persists state under `.aegis/`. Note that `docker-compose.yml` mounts `/var/run/docker.sock` and the project folder, which gives the container host-level Docker access: run it only on trusted local machines (see [SECURITY.md](SECURITY.md)).
+This serves PR Pilot on `http://localhost:8000`, reachable from this machine only, and persists state under `.aegis/`. The project folder is mounted into the container, so run it only on a machine you trust (see [SECURITY.md](SECURITY.md)).
 
 ---
 

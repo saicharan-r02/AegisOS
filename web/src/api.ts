@@ -1,4 +1,4 @@
-import type { AnalyzeRequest, AnalyzeResponse, ExecuteRequest, ExecuteResponse } from './types.ts'
+import type { AnalyzeRequest, AnalyzeResponse, ExecuteRequest, ExecuteResponse, ServerConfig } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 // FastAPI sends `detail` as a string or as a list of 422 validation errors.
-function detailMessage(body: unknown): string | undefined {
+export function detailMessage(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null || !('detail' in body)) return undefined
   const { detail } = body
   if (typeof detail === 'string') return detail || undefined
@@ -24,21 +24,31 @@ function detailMessage(body: unknown): string | undefined {
   return undefined
 }
 
-async function postJson<TResponse>(path: string, payload: unknown, fallbackError: string): Promise<TResponse> {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  const body: unknown = await response.json()
-  if (!response.ok) throw new ApiError(detailMessage(body) ?? fallbackError, response.status)
-  return body as TResponse
+async function request<T>(path: string, fallback: string, init: RequestInit = {}): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: init.body ? { 'Content-Type': 'application/json' } : {},
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError('Cannot reach the PR Pilot server. Check that it is running.', 0)
+  }
+  // Proxies answer timeouts with HTML, so never assume the body is JSON.
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new ApiError(detailMessage(body) ?? `${fallback} (HTTP ${response.status})`, response.status)
+  return body as T
 }
 
-export function analyzeIssue(request: AnalyzeRequest): Promise<AnalyzeResponse> {
-  return postJson('/api/pr-pilot/analyze', request, 'Analysis failed')
+export function getConfig(signal?: AbortSignal): Promise<ServerConfig> {
+  return request('/api/pr-pilot/config', 'Could not read the server status', { signal })
 }
 
-export function executeFix(request: ExecuteRequest): Promise<ExecuteResponse> {
-  return postJson('/api/pr-pilot/execute', request, 'Execution failed')
+export function analyzeIssue(payload: AnalyzeRequest, signal?: AbortSignal): Promise<AnalyzeResponse> {
+  return request('/api/pr-pilot/analyze', 'Analysis failed', { method: 'POST', body: JSON.stringify(payload), signal })
+}
+
+export function executeFix(payload: ExecuteRequest): Promise<ExecuteResponse> {
+  return request('/api/pr-pilot/execute', 'Running the fix failed', { method: 'POST', body: JSON.stringify(payload) })
 }

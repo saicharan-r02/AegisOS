@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -10,6 +11,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import aegis_os
 
@@ -27,13 +29,41 @@ class GitHubIssue:
     comments: list[str] = field(default_factory=list)
 
 
+class GitHubAPIError(RuntimeError):
+    """A non-2xx answer from the GitHub REST API."""
+
+    def __init__(self, status: int, endpoint: str, detail: str) -> None:
+        super().__init__(f"GitHub API {status} on {endpoint}: {detail[:300]}")
+        self.status = status
+        self.detail = detail
+
+
+def describe_github_error(exc: Exception, has_token: bool) -> str:
+    """One actionable sentence about why GitHub could not be read. Never includes secrets."""
+    if isinstance(exc, GitHubAPIError):
+        if exc.status in {403, 429} and "rate limit" in exc.detail.lower():
+            hint = "" if has_token else " Set GITHUB_TOKEN on the server to raise the limit."
+            return f"GitHub's rate limit is used up.{hint}"
+        if exc.status == 401:
+            return "GitHub rejected the server's GITHUB_TOKEN (expired or revoked)."
+        if exc.status == 404:
+            return (
+                "GitHub could not find that issue. Check the link; a private repository "
+                "needs a server GITHUB_TOKEN with access to it."
+            )
+        return f"GitHub answered with HTTP {exc.status}."
+    return "The server could not reach GitHub."
+
+
 class GitHubIntegration:
     _ISSUE_URL_RE = re.compile(
-        r"https?://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/issues/(?P<number>\d+)"
+        r"https?://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/(?:issues|pull)/(?P<number>\d+)"
     )
 
     def __init__(self, token: str | None = None) -> None:
         self.token = token or os.getenv("GITHUB_TOKEN", "").strip() or None
+        #: Why the latest ``fetch_issue`` fell back to placeholder text ("" if it did not).
+        self.last_fetch_error = ""
 
     def parse_issue_url(self, url: str) -> tuple[str, str, int] | None:
         match = self._ISSUE_URL_RE.match(url.strip())
@@ -71,13 +101,14 @@ class GitHubIntegration:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")
             logger.warning("GitHub API HTTP %d on %s: %s", exc.code, endpoint, detail[:200])
-            raise RuntimeError(f"GitHub API {exc.code} on {endpoint}: {detail[:300]}") from exc
+            raise GitHubAPIError(exc.code, endpoint, detail) from exc
 
     def fetch_issue(self, url: str) -> GitHubIssue:
         parsed = self.parse_issue_url(url)
         if not parsed:
             raise ValueError(f"Invalid GitHub issue URL: {url}")
         owner, repo, number = parsed
+        self.last_fetch_error = ""
 
         try:
             data = self._api_request("GET", f"/repos/{owner}/{repo}/issues/{number}")
@@ -106,6 +137,7 @@ class GitHubIntegration:
             )
         except Exception as exc:
             logger.warning("Failed to fetch issue from GitHub API: %s; using fallback.", exc)
+            self.last_fetch_error = describe_github_error(exc, bool(self.token))
             return GitHubIssue(
                 owner=owner,
                 repo=repo,
@@ -115,6 +147,31 @@ class GitHubIntegration:
                 html_url=url,
                 comments=[],
             )
+
+    def list_files(self, owner: str, repo: str, branch: str) -> list[str]:
+        """Every file path on ``branch``. GitHub shortens the list for very large repositories."""
+        data = self._api_request("GET", f"/repos/{owner}/{repo}/git/trees/{quote(branch, safe='')}?recursive=1")
+        return [item["path"] for item in data.get("tree", []) if item.get("type") == "blob"]
+
+    def read_file(self, owner: str, repo: str, path: str, branch: str) -> str:
+        """The text of one file, or "" if it is not UTF-8 text small enough for the contents API."""
+        endpoint = f"/repos/{owner}/{repo}/contents/{quote(path)}?ref={quote(branch, safe='')}"
+        data = self._api_request("GET", endpoint)
+        if not isinstance(data, dict) or data.get("encoding") != "base64":
+            return ""
+        try:
+            return base64.b64decode(data.get("content", "")).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return ""
+
+    def fetch_default_branch(self, owner: str, repo: str) -> str:
+        """The repository's default branch, or "" when it cannot be read."""
+        try:
+            data = self._api_request("GET", f"/repos/{owner}/{repo}")
+        except Exception as exc:
+            logger.debug("Could not read default branch of %s/%s: %s", owner, repo, exc)
+            return ""
+        return str(data.get("default_branch") or "")
 
     def create_or_update_pr(
         self,
@@ -128,7 +185,8 @@ class GitHubIntegration:
         try:
             existing = self._api_request(
                 "GET",
-                f"/repos/{owner}/{repo}/pulls?head={owner}:{head_branch}&state=open",
+                f"/repos/{owner}/{repo}/pulls?head="
+                f"{head_branch if ':' in head_branch else f'{owner}:{head_branch}'}&state=open",
             )
             if isinstance(existing, list) and existing:
                 pr_num = existing[0]["number"]

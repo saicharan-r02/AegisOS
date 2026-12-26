@@ -139,6 +139,7 @@ def _build_model(
     temperature: float,
     max_tokens: int | None,
     timeout_seconds: float,
+    thinking: bool = True,
 ) -> BaseChatModel:
     provider = spec.provider.strip().lower()
     model_id = spec.model.strip()
@@ -166,12 +167,14 @@ def _build_model(
         options["max_tokens"] = max_tokens
 
     # NVIDIA recommends this option for coding agents using Nemotron Ultra.
+    template: dict[str, Any] = {}
     if model_id == "nvidia/nemotron-3-ultra-550b-a55b":
-        options["extra_body"] = {
-            "chat_template_kwargs": {
-                "force_nonempty_content": True,
-            }
-        }
+        template["force_nonempty_content"] = True
+    # Thinking tokens count against max_tokens and can leave no room for the answer.
+    if not thinking and "nemotron" in model_id:
+        template["enable_thinking"] = False
+    if template:
+        options["extra_body"] = {"chat_template_kwargs": template}
 
     return ChatOpenAI(
         model=model_id,
@@ -210,6 +213,7 @@ def get_llm(
     role: Any | None = None,
     config_path: Path | None = None,
     workspace_root: Path | None = None,
+    thinking: bool = True,
 ) -> BaseChatModel | ProviderRouter:
     settings = config or LLMConfig()
     if config_path is None and workspace_root is not None:
@@ -242,6 +246,7 @@ def get_llm(
             temperature=resolved_temperature,
             max_tokens=resolved_max_tokens,
             timeout_seconds=runtime.request_timeout_seconds,
+            thinking=thinking,
         )
 
     primary = ModelSpec(
@@ -272,6 +277,7 @@ def get_llm(
                 temperature=resolved_temperature,
                 max_tokens=resolved_max_tokens,
                 timeout_seconds=runtime.request_timeout_seconds,
+                thinking=thinking,
             )
         except (ConfigurationError, UnsupportedProviderError):
             if spec is primary:

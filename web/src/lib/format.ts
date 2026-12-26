@@ -18,7 +18,7 @@ export function parseIssueForm(rawUrl: string, rawUsername: string, rawIssueText
   }
 }
 
-// API expects an empty string rather than the UI placeholder when username is omitted.
+// The API expects an empty string, not the UI placeholder, when the username is omitted.
 export function usernameForApi(username: string): string {
   return username === PLACEHOLDER_USERNAME ? '' : username
 }
@@ -34,11 +34,22 @@ export function itemText(item: unknown): string {
   return typeof item === 'string' ? item : JSON.stringify(item)
 }
 
-// LLMs sometimes return a string or object instead of a list; degrade to empty.
+// Models sometimes return a string or object instead of a list; a lone string becomes one item.
 export function asItems(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
+  if (Array.isArray(value)) return value
+  return typeof value === 'string' && value.trim() ? [value] : []
 }
 
 export function stringsOnly(value: unknown): string[] {
   return asItems(value).filter((item): item is string => typeof item === 'string')
+}
+
+export function timeAgo(then: number, now = Date.now()): string {
+  const minutes = Math.floor((now - then) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} h ago`
+  const days = Math.floor(hours / 24)
+  return days === 1 ? 'yesterday' : `${days} days ago`
 }
