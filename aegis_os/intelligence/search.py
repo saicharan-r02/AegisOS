@@ -198,7 +198,7 @@ class CodeSearchEngine:
 
         for rel_path, file_entry in self.repo_map.files_cache.items():
             for sym in file_entry.symbols:
-                # Exact match or suffix match (e.g. MyClass.my_method)
+                # Match both simple and qualified names.
                 if (
                     sym.name == query_name
                     or sym.name.endswith(f".{query_name}")

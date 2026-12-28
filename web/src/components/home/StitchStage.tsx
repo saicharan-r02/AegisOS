@@ -4,7 +4,6 @@ import type { Theme } from '../../hooks/useTheme.ts'
 import { prefersReducedMotion } from '../../lib/motion.ts'
 import { Fabric } from '../../stitch/Fabric.ts'
 
-/** The interactive sample bug: drag the needle, or press the button. */
 export function StitchStage({ theme }: { theme: Theme }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const fabric = useRef<Fabric | null>(null)
@@ -16,7 +15,7 @@ export function StitchStage({ theme }: { theme: Theme }) {
     let live: Fabric | null = null
     let observer: ResizeObserver | null = null
     let cancelled = false
-    // measure characters only once the code font has arrived
+    // Wait for the code font before measuring glyphs.
     const fonts = document.fonts?.load("500 16px 'JetBrains Mono Variable'") ?? Promise.resolve()
     void fonts
       .catch(() => undefined)
@@ -35,7 +34,7 @@ export function StitchStage({ theme }: { theme: Theme }) {
     }
   }, [])
 
-  // the theme attribute is set by an effect higher up, so read the colours a frame later
+  // Read CSS colors after the parent theme effect runs.
   useEffect(() => {
     const frame = requestAnimationFrame(() => fabric.current?.restyle())
     return () => cancelAnimationFrame(frame)

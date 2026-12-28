@@ -13,8 +13,6 @@ class LoopSignal:
 
 
 class LoopGuard:
-    """Detects repeated tool calls, A/B oscillations, and progress stalls."""
-
     def __init__(self, repeat_limit: int = 2, oscillation_window: int = 4, escalation_after: int = 2) -> None:
         self.repeat_limit = max(2, repeat_limit)
         self.oscillation_window = max(4, oscillation_window)

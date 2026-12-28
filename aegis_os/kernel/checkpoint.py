@@ -183,7 +183,7 @@ class CheckpointStore:
                 "json_extract(state_json, '$.context_variables.issue_url') AS issue_url "
                 "FROM missions ORDER BY updated_at DESC"
             )
-        except sqlite3.OperationalError:  # SQLite built without JSON support
+        except sqlite3.OperationalError:  # Retry without JSON functions on older SQLite builds.
             cursor = self._conn.execute(
                 "SELECT session_id, goal, status, current_step_index, created_at, updated_at "
                 "FROM missions ORDER BY updated_at DESC"

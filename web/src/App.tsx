@@ -12,7 +12,6 @@ import { load } from './lib/storage.ts'
 import { SAMPLE_RUN } from './lib/sample.ts'
 import type { ServerConfig } from './types.ts'
 
-// A link such as /pr-pilot?issue=https://github.com/o/r/issues/1 pre-fills the form.
 const initialUrl = new URLSearchParams(window.location.search).get('issue') ?? ''
 
 export default function App() {
@@ -20,7 +19,7 @@ export default function App() {
   const [config, setConfig] = useState<ServerConfig | null>(null)
   const { current, loading, error, run, cancel, show } = useAnalysis()
 
-  // "#bench" is the working screen; anything else is the front page. A hash keeps Back working.
+  // Keep navigation in the URL so Back works.
   const [page, setPage] = useState(() => (initialUrl || window.location.hash === '#bench' ? 'bench' : 'home'))
   useEffect(() => {
     const onHash = () => setPage(window.location.hash === '#bench' ? 'bench' : 'home')
@@ -41,14 +40,14 @@ export default function App() {
 
   useEffect(() => {
     const abort = new AbortController()
-    // Without it the Run fix section stays hidden; analyzing still works.
+    // Config gates the Run fix section.
     getConfig(abort.signal)
       .then(setConfig)
       .catch(() => {})
     return () => abort.abort()
   }, [])
 
-  // On narrow screens the form sits above the content, so bring new content into view.
+  // Keep new results in view on narrow screens.
   const main = useRef<HTMLElement>(null)
   const view = loading ? 'loading' : current?.id
   useEffect(() => {

@@ -32,15 +32,13 @@ class TimeTravelController:
     def rollback(self, session_id: str, target_step_index: int) -> tuple[AgentState, str]:
         restored_state = self.checkpoint_store.rollback_to_step(session_id, target_step_index)
 
-        # Close store on Windows before rollback so open SQLite handles do not lock
-        # workspace files replaced by git reset or snapshot restore.
+        # Close SQLite handles before replacing workspace files on Windows.
         db_path = self.checkpoint_store.db_path
         self.checkpoint_store.close()
 
         try:
             fs_ok, fs_msg = self.shadow_mgr.restore_step(session_id, target_step_index)
         finally:
-            # Reopen so the store is still usable after rollback
             self.checkpoint_store = CheckpointStore(db_path)
 
         summary = f"Agent state restored to step {target_step_index}. {fs_msg}"

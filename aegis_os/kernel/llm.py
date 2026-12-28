@@ -117,7 +117,7 @@ def load_runtime_config(config_path: Path | None = None) -> RuntimeLLMConfig:
         }
         pricing = {str(name): ModelPricing(**value) for name, value in pricing_raw.items()}
 
-        # TOML has no null, so a budget of 0 (or less) means "no dollar limit"
+        # TOML has no null; zero disables the dollar limit.
         budget = llm_section.get("max_cost_usd")
         if budget is not None and budget <= 0:
             llm_section = {**llm_section, "max_cost_usd": None}
@@ -166,11 +166,11 @@ def _build_model(
     if max_tokens is not None:
         options["max_tokens"] = max_tokens
 
-    # NVIDIA recommends this option for coding agents using Nemotron Ultra.
     template: dict[str, Any] = {}
+    # Nemotron Ultra requires this for coding-agent tool calls.
     if model_id == "nvidia/nemotron-3-ultra-550b-a55b":
         template["force_nonempty_content"] = True
-    # Thinking tokens count against max_tokens and can leave no room for the answer.
+    # Thinking tokens can consume the answer's output budget.
     if not thinking and "nemotron" in model_id:
         template["enable_thinking"] = False
     if template:

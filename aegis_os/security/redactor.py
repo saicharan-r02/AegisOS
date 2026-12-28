@@ -7,21 +7,14 @@ from typing import ClassVar
 
 class SecretRedactor:
     _PATTERNS: ClassVar[list[re.Pattern[str]]] = [
-        # Generic API keys and tokens
         re.compile(
             r"(?i)(?:api_key|apikey|secret|token|password|auth_token)\s*[:=]\s*['\"]?([A-Za-z0-9_\-\.]{16,})['\"]?"
         ),
-        # OpenAI style
         re.compile(r"sk-[A-Za-z0-9_\-]{20,}"),
-        # Anthropic style
         re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"),
-        # Groq style
         re.compile(r"gsk_[A-Za-z0-9_\-]{20,}"),
-        # GitHub tokens
         re.compile(r"gh[pousr]_[A-Za-z0-9_]{36,}"),
-        # Bearer tokens
         re.compile(r"(?i)bearer\s+[A-Za-z0-9_\-\.]{20,}"),
-        # AWS credentials
         re.compile(r"(?:AKIA|ABIA|ACCA|ASIA)[A-Z0-9]{16}"),
     ]
 
@@ -49,7 +42,7 @@ class SecretRedactor:
         for word in words:
             clean_word = word.strip("\"'()[]{},;:")
             if len(clean_word) >= self.min_length:
-                # Discard file paths and URLs from entropy check
+                # Exclude paths and URLs from entropy checks.
                 if "/" not in clean_word and "\\" not in clean_word and "http" not in clean_word:
                     ent = self.calculate_entropy(clean_word)
                     if ent >= self.entropy_threshold:

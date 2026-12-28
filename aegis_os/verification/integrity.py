@@ -57,7 +57,7 @@ class TestIntegrityGuard:
         try:
             tree_before = ast.parse(before_code)
         except SyntaxError:
-            # No baseline when before_code was empty or invalid (e.g. brand new test file).
+            # New or invalid files have no baseline to compare.
             return True, []
 
         try:

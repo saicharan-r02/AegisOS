@@ -53,7 +53,7 @@ class StateMachine:
         self.state = state
         self.checkpoint_store = checkpoint_store
         self.event_bus = event_bus
-        # Optional operator hook returning 'RUNNING' | 'PAUSED' | 'CANCELLED' per step.
+        # Optional operator callback may pause or cancel each step.
         self.control_callback: Callable[[], str | None] | None = None
         self.max_pause_seconds: float = 3600.0
 

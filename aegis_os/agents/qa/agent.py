@@ -85,7 +85,6 @@ class AegisQA(BaseAgent):
         return self._parse_report(raw_output)
 
     def create_acceptance_tests(self, objective: str) -> str:
-        """Create focused tests under tests/ once when the repository has no tests."""
         prompt = (
             "The repository's test command collected zero tests. Create a small, meaningful "
             "pytest acceptance test for the actual requested change. Objective: "

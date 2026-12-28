@@ -42,7 +42,6 @@ class BaselineVerifier:
         passed: list[str] = []
         failed: list[str] = []
 
-        # Parse test IDs from pytest verbose output (e.g. tests/test_calc.py::test_add PASSED)
         for line in output.splitlines():
             if " PASSED" in line:
                 m = re.match(r"^(\S+::\S+)\s+PASSED", line.strip())

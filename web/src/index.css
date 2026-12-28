@@ -1,7 +1,3 @@
-/*
-  PR Pilot design tokens. Dark graphite is the default; [data-theme='light'] swaps the
-  values. Components only use the variables, so a theme is defined in one place.
-*/
 :root {
   color-scheme: dark;
   --bg: #101a33;
@@ -79,7 +75,7 @@ p { margin: 0; }
 ul, ol { margin: 0; padding: 0; }
 a { color: var(--accent); }
 code, pre, kbd { font-family: var(--mono); font-size: 0.85em; }
-/* Code must show the characters that are in the file, so no ligatures. */
+/* Preserve code characters exactly. */
 code, pre, kbd, textarea, input, .diff table, .tags li { font-variant-ligatures: none; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -92,7 +88,6 @@ code, pre, kbd, textarea, input, .diff table, .tags li { font-variant-ligatures:
 .fineprint { color: var(--muted); font-size: 0.8125rem; border-top: 1px solid var(--line); padding-top: 12px; }
 .hint { color: var(--accent); font-size: 0.8125rem; margin-top: 6px; }
 
-/* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 6px;
@@ -109,7 +104,6 @@ code, pre, kbd, textarea, input, .diff table, .tags li { font-variant-ligatures:
 .btn-quiet { background: transparent; border-color: transparent; color: var(--muted); padding: 3px 7px; }
 .btn-quiet:hover:not(:disabled) { color: var(--text); }
 
-/* Top bar */
 .topbar {
   position: sticky; top: 0; z-index: 10; height: 56px; display: flex; align-items: center; gap: 20px;
   padding: 0 20px; background: var(--bg-raised); border-bottom: 1px solid var(--line);
@@ -119,13 +113,11 @@ code, pre, kbd, textarea, input, .diff table, .tags li { font-variant-ligatures:
 .logo small { color: var(--muted); font-weight: 500; font-size: 0.75rem; margin-left: 4px; }
 .top-actions { margin-left: auto; display: flex; gap: 8px; }
 
-/* Layout */
 .layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); min-height: calc(100vh - 56px); }
 .side { border-right: 1px solid var(--line); background: var(--bg-raised); padding: 20px; position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; }
 .main { padding: 32px clamp(16px, 4vw, 48px) 64px; min-width: 0; }
 .main > * { max-width: 1080px; margin-inline: auto; }
 
-/* Form */
 .form { display: flex; flex-direction: column; gap: 16px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
@@ -144,7 +136,6 @@ input:focus, textarea:focus { outline: none; border-color: var(--accent); box-sh
 .kbd-hint { text-align: center; color: var(--muted); font-size: 0.75rem; margin-top: -8px; }
 kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
 
-/* Welcome */
 .welcome { padding-top: 24px; }
 .welcome h1 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); max-width: 20ch; letter-spacing: -0.03em; }
 .lede { color: var(--text-2); font-size: 1.0625rem; max-width: 58ch; margin: 14px 0 20px; }
@@ -156,7 +147,6 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .peek { margin: 0; min-width: 0; }
 .peek figcaption { color: var(--muted); font-size: 0.75rem; margin-bottom: 8px; }
 
-/* Progress */
 .progress { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .progress > * { align-self: stretch; }
 .progress > .btn { align-self: flex-start; }
@@ -169,7 +159,6 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .skeleton { display: grid; gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: 8px; }
 .skeleton span { height: 11px; background: var(--bg-hover); border-radius: 3px; }
 
-/* Results */
 .results-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .results-head h1 { font-size: 1.5rem; margin: 4px 0 10px; max-width: 40ch; }
 .head-actions, .row-actions { display: flex; gap: 8px; align-items: center; }
@@ -197,7 +186,6 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .files { list-style: none; display: grid; gap: 4px; }
 .files code { display: block; padding: 5px 9px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: 5px; overflow-wrap: anywhere; }
 
-/* Alerts */
 .alert { padding: 11px 14px; border: 1px solid var(--line-strong); border-left-width: 3px; border-radius: 6px; font-size: 0.875rem; overflow-wrap: anywhere; }
 .alert p { margin-top: 4px; }
 .alert pre { margin: 8px 0 0; white-space: pre-wrap; }
@@ -208,7 +196,6 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .alert.warn { background: var(--warn-soft); border-left-color: var(--warn); }
 .results > .alert { margin: 12px 0 18px; }
 
-/* Code and diff */
 .code { margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-sunken); overflow: hidden; }
 .code figcaption { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--line); background: var(--bg-raised); font-size: 0.75rem; color: var(--muted); }
 .code pre { margin: 0; padding: 12px; overflow-x: auto; line-height: 1.6; }
@@ -236,7 +223,6 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .execute h2 { margin-bottom: 4px; }
 .execute p { max-width: 68ch; font-size: 0.875rem; }
 
-/* Checklist */
 .meter-row { display: flex; align-items: center; gap: 12px; font: 500 0.75rem var(--mono); color: var(--muted); white-space: nowrap; }
 .meter { flex: 1; height: 6px; background: var(--bg-hover); border-radius: 3px; overflow: hidden; }
 .meter span { display: block; height: 100%; background: var(--ok); transition: width 160ms ease; }
@@ -247,7 +233,6 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .checklist p { color: var(--muted); margin: 3px 0 10px; }
 .checklist li.done label { color: var(--muted); text-decoration: line-through; }
 
-/* Dialog */
 .dialog { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-raised); color: var(--text); box-shadow: var(--shadow); }
 .dialog::backdrop { background: rgb(5 6 8 / 0.65); }
 .dialog-body { padding: 22px; display: grid; gap: 14px; }
@@ -272,7 +257,6 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 }
 
 
-/* Cloth: a woven ground, stitched edges and a seam through every result */
 body { background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--text) 3%, transparent) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, color-mix(in srgb, var(--text) 2%, transparent) 0 1px, transparent 1px 4px); }
 h1, h2, h3 { font-family: var(--display); }
 .btn { border-radius: 999px; padding-inline: 18px; }
@@ -284,7 +268,6 @@ h1, h2, h3 { font-family: var(--display); }
 .side { border-right: 2px dashed var(--line); }
 .main { padding-top: 28px; }
 
-/* Front page */
 .hero { height: calc(100svh - 56px); min-height: 640px; display: flex; flex-direction: column; gap: 8px; padding-top: clamp(20px, 4vh, 44px); }
 .hero-head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px 56px; align-items: end; padding-inline: clamp(20px, 5vw, 80px); }
 .hero h1 { font-size: clamp(2.3rem, 4.2vw, 4.4rem); font-weight: 800; line-height: 0.98; letter-spacing: -0.035em; }
@@ -341,7 +324,6 @@ dl.slip dd { margin: 2px 0 14px; font-family: var(--mono); font-size: 0.8125rem;
 .limits dt { font: 700 1rem var(--display); color: var(--accent); margin-bottom: 4px; }
 .limits dd { margin: 0; color: var(--text-2); }
 
-/* Working screen */
 .results, .welcome, .progress { animation: rise 0.45s ease both; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 .results-head h1 { font-size: clamp(1.6rem, 2.6vw, 2.3rem); font-weight: 750; }

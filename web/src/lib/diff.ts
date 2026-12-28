@@ -18,11 +18,7 @@ const HUNK = /^@@+\s*(?:-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?)?/
 
 const stripPrefix = (path: string) => path.replace(/^[ab]\//, '').split('\t')[0].trim()
 
-/**
- * Reads a unified diff. Model output is often slightly malformed (hunk headers without
- * numbers, no `diff --git` line), so this is forgiving. Returns [] when the text is not
- * a diff at all, for example when the model returned whole files instead.
- */
+/** Accepts incomplete model diffs and ignores whole-file responses. */
 export function parseDiff(text: string): DiffFile[] {
   const source = text.replace(/\r\n?/g, '\n').split('\n')
   const files: DiffFile[] = []
@@ -45,7 +41,7 @@ export function parseDiff(text: string): DiffFile[] {
       open(git[2].trim())
       continue
     }
-    // "--- " is a header only when "+++ " follows; otherwise it is a removed "-- " line.
+    // Distinguish file headers from removed lines.
     if (line.startsWith('--- ') && source[i + 1]?.startsWith('+++ ')) {
       const next = stripPrefix(source[i + 1].slice(4))
       const path = next === '/dev/null' ? stripPrefix(line.slice(4)) : next

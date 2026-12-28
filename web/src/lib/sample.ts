@@ -1,6 +1,5 @@
 import type { Run } from '../types.ts'
 
-/** A fixed example so the interface can be explored without a model key. */
 export const SAMPLE_RUN: Run = {
   id: 'sample',
   at: 0,

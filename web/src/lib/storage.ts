@@ -1,4 +1,3 @@
-/** localStorage can be unavailable or full, so every access is best-effort. */
 export function load<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
@@ -12,11 +11,10 @@ export function save(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
-    /* quota or private mode */
+    /* Storage may be full or disabled. */
   }
 }
 
-/** Deletes analyses and checklist ticks that earlier versions kept in this browser. */
 export function forgetOldRuns(): void {
   try {
     for (const key of Object.keys(localStorage)) {
@@ -24,6 +22,6 @@ export function forgetOldRuns(): void {
     }
     sessionStorage.removeItem('prpilot.token')
   } catch {
-    /* storage is blocked, so nothing was kept */
+    /* Storage may be blocked. */
   }
 }

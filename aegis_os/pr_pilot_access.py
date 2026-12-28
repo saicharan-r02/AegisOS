@@ -1,13 +1,4 @@
-"""Who may run the PR Pilot execute pipeline.
-
-``/api/pr-pilot/execute`` clones a repository, writes files into it, commits and pushes
-with the server's ``GITHUB_TOKEN``. It must never be open to the public internet, so it
-is allowed only when one of these holds:
-
-1. ``AEGIS_API_TOKEN`` is set (every ``/api`` request is then authenticated).
-2. ``AEGIS_PR_PILOT_TOKEN`` is set and the request carries it in ``X-Aegis-Token``.
-3. Neither is set and the request comes directly from this machine (local development).
-"""
+"""Restrict repository writes to authenticated or direct loopback requests."""
 
 from __future__ import annotations
 
@@ -51,11 +42,7 @@ def reset_analyze_limit() -> None:
 
 
 def limit_analyze(request: Request, now: float | None = None) -> None:
-    """Cap model calls per client address, since each one is billed to the server's API key.
-
-    Behind a reverse proxy every visitor shares the proxy's address, so the limit then
-    applies to the whole deployment. ``0`` turns it off.
-    """
+    """Limit analysis by client IP; proxies share a limit and 0 disables it."""
     limit = _analyze_limit()
     if limit <= 0:
         return
@@ -80,18 +67,14 @@ def limit_analyze(request: Request, now: float | None = None) -> None:
 
 
 def token_matches(provided: str | None, expected: str) -> bool:
-    """Constant-time comparison; an empty value never matches."""
+    """Compare tokens in constant time and reject empty values."""
     if not provided or not expected:
         return False
     return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
 
 
 def is_local_request(request: Request) -> bool:
-    """True only for a direct request to a loopback name from a loopback address.
-
-    Checking the Host name as well blocks DNS rebinding, and refusing proxy headers
-    stops a reverse proxy on the same machine from making the whole internet "local".
-    """
+    """Check the loopback host and client IP without trusting proxy headers."""
     if request.client is None or request.client.host not in _LOOPBACK_CLIENTS:
         return False
     if any(header in request.headers for header in _PROXY_HEADERS):
@@ -106,9 +89,8 @@ def execute_mode(request: Request) -> ExecuteMode:
 
 
 def authorize_execute(request: Request) -> None:
-    """Raise unless this request may run the execute pipeline."""
     if os.getenv(API_TOKEN_ENV, "").strip():
-        return  # already checked by the /api middleware
+        return  # The /api middleware already checked this token.
     expected = os.getenv(EXECUTE_TOKEN_ENV, "").strip()
     if expected:
         if not token_matches(request.headers.get(TOKEN_HEADER), expected):

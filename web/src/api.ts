@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-// FastAPI sends `detail` as a string or as a list of 422 validation errors.
+// Validation errors may arrive as a list.
 export function detailMessage(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null || !('detail' in body)) return undefined
   const { detail } = body
@@ -35,7 +35,7 @@ async function request<T>(path: string, fallback: string, init: RequestInit = {}
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError('Cannot reach the PR Pilot server. Check that it is running.', 0)
   }
-  // Proxies answer timeouts with HTML, so never assume the body is JSON.
+  // A proxy timeout may return HTML instead of JSON.
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(detailMessage(body) ?? `${fallback} (HTTP ${response.status})`, response.status)
   return body as T

@@ -55,7 +55,6 @@ class ShadowBranchManager:
             rev_proc = self._run_git(["rev-parse", "HEAD"])
             return rev_proc.stdout.strip() if rev_proc.returncode == 0 else tag_name
 
-        # Fallback snapshot when workspace is not a git repository.
         snap_path = self.snapshots_dir / clean_id / str(step_index)
         if snap_path.exists():
             shutil.rmtree(snap_path, ignore_errors=True)
@@ -97,12 +96,12 @@ class ShadowBranchManager:
                 shutil.rmtree(item, ignore_errors=True)
             elif item.is_file():
                 if item.suffix.lower() in locked_suffixes:
-                    # Skip database files that may be held open by an active connection
+                    # An active connection may hold database files open.
                     continue
                 try:
                     item.unlink(missing_ok=True)
                 except PermissionError:
-                    # File is locked by another process – skip gracefully
+                    # Leave files locked by another process untouched.
                     pass
 
         for item in snap_path.iterdir():

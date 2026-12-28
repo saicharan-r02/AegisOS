@@ -5,9 +5,9 @@ from enum import Enum
 
 
 class AutonomyMode(str, Enum):
-    PLAN = "plan"              # Stop after CTO produces plan DAG; await human confirmation
-    SUPERVISED = "supervised"  # Prompt human for risky/destructive actions
-    AUTO = "auto"              # Fully autonomous bounded by in-code security policy
+    PLAN = "plan"
+    SUPERVISED = "supervised"
+    AUTO = "auto"
 
 
 class ModeController:
@@ -37,5 +37,5 @@ class ModeController:
         if self.mode == AutonomyMode.AUTO:
             return True
         if self.headless:
-            return False  # Headless supervised mode cannot prompt stdin
+            return False  # Headless mode cannot prompt for approval.
         return self.approval_prompt(action, reason)

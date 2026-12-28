@@ -9,7 +9,6 @@ interface Props {
   onClose: () => void
 }
 
-/** Native modal dialog, so focus trapping and Escape come from the browser. */
 export function Dialog({ title, children, confirmLabel, onConfirm, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {

@@ -12,7 +12,6 @@ interface Props {
 
 const SEAM = 'M10 45 C90 5 150 85 230 45 S370 5 450 45 S530 70 590 45'
 
-/** The server answers in one response, so this shows elapsed time, not invented stages. */
 export function Progress({ owner, repo, number, startedAt, onCancel }: Props) {
   const [now, setNow] = useState(startedAt)
   useEffect(() => {

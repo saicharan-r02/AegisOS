@@ -22,7 +22,6 @@ interface Props {
   config: ServerConfig | null
 }
 
-/** Which part of the document is under the reader's eye. */
 function useReading() {
   const [active, setActive] = useState<Part>('Analysis')
   useEffect(() => {
@@ -32,7 +31,7 @@ function useReading() {
         const top = document.getElementById(anchor(part))?.getBoundingClientRect().top
         if (top !== undefined && top < window.innerHeight * 0.4) current = part
       }
-      // the last part may be too short to reach the line above
+      // Select the final tab at the page bottom.
       if (window.scrollY + window.innerHeight >= document.body.scrollHeight - 4) current = PARTS[PARTS.length - 1]
       setActive(current)
     }

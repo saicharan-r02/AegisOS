@@ -1,5 +1,3 @@
-"""Reads the files an issue is about and turns the model's edits into a diff that applies."""
-
 from __future__ import annotations
 
 import ast
@@ -27,13 +25,11 @@ Edit = tuple[str, str, str]
 
 
 def mentioned_paths(text: str) -> list[str]:
-    """File names written in the issue, code files first."""
     found = list(dict.fromkeys(_PATH.findall(text or "")))
     return sorted(found, key=lambda name: name.rsplit(".", 1)[-1] not in _CODE)
 
 
 def match_paths(tree: Sequence[str], names: Iterable[str]) -> list[str]:
-    """Repository paths that the names clearly point at. Ambiguous names are skipped."""
     known = set(tree)
     matches: list[str] = []
     for raw in names:
@@ -48,7 +44,7 @@ def match_paths(tree: Sequence[str], names: Iterable[str]) -> list[str]:
         if len(longer) == 1:
             matches.append(longer[0])
             continue
-        # A link or stack trace may carry a longer prefix than the repository path.
+        # Links and stack traces may prefix repository-relative paths.
         inside = [path for path in tree if name.endswith(f"/{path}")]
         if inside:
             matches.append(max(inside, key=len))
@@ -56,7 +52,6 @@ def match_paths(tree: Sequence[str], names: Iterable[str]) -> list[str]:
 
 
 def read_sources(client: Any, owner: str, repo: str, branch: str, tree: Sequence[str], names: Iterable[str]) -> dict[str, str]:
-    """Up to MAX_FILES of the named files, small enough to send to the model."""
     sources: dict[str, str] = {}
     total = 0
     for path in match_paths(tree, names):
@@ -75,7 +70,7 @@ def read_sources(client: Any, owner: str, repo: str, branch: str, tree: Sequence
 
 
 def _find(content: str, block: str) -> tuple[int, int] | None:
-    """Where ``block`` sits in ``content``, only if there is exactly one such place."""
+    """Return a unique match; ambiguous edits are rejected."""
     if content.count(block) == 1:
         start = content.index(block)
         return start, start + len(block)
@@ -106,7 +101,6 @@ _MODULE_NAMES = frozenset(dir(builtins)) | {
 
 
 def _unbound_names(code: str) -> set[str]:
-    """Names a Python file reads but never defines or imports anywhere in it."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -129,7 +123,7 @@ def _unbound_names(code: str) -> set[str]:
         elif isinstance(node, ast.MatchMapping) and node.rest:
             bound.add(node.rest)
         else:
-            declared = getattr(node, "name", None)  # functions, classes, except clauses, match and type names
+            declared = getattr(node, "name", None)  # Several AST node types declare names.
             if isinstance(declared, str):
                 bound.add(declared)
     return used - bound
@@ -150,7 +144,6 @@ def _defines(content: str, name: str) -> bool:
 
 
 def _add_import(content: str, name: str, sources: dict[str, str], target: str) -> str | None:
-    """``content`` with ``name`` added to an import it already has from the module that defines it."""
     modules = [
         path[: -len(".py")].replace("/", ".")
         for path, text in sources.items()
@@ -171,7 +164,6 @@ def _add_import(content: str, name: str, sources: dict[str, str], target: str) -
 
 
 def _add_module_import(content: str, name: str) -> str | None:
-    """``content`` with ``import name`` added, when ``name`` is a standard library module it uses."""
     if name not in sys.stdlib_module_names or not re.search(rf"(?<![\w.]){re.escape(name)}\.\w", content):
         return None
     newline = "\r\n" if "\r\n" in content else "\n"
@@ -181,7 +173,6 @@ def _add_module_import(content: str, name: str) -> str | None:
 
 
 def _file_holding(sources: dict[str, str], find: str) -> str:
-    """The one source file that contains these lines, or "" if none or several do."""
     holders = [
         path
         for path, content in sources.items()
@@ -203,7 +194,6 @@ def make_diff(path: str, old: str, new: str) -> str:
 
 
 def apply_edits(sources: dict[str, str], tree: Sequence[str], edits: Sequence[Edit]) -> tuple[str, list[str]]:
-    """Apply find/replace edits to copies of the files. Returns the diff and what went wrong."""
     changed: dict[str, str] = {}
     problems: list[str] = []
     for path, find, replace in edits:
@@ -262,7 +252,6 @@ def apply_edits(sources: dict[str, str], tree: Sequence[str], edits: Sequence[Ed
 
 
 def describe_edits(edits: Sequence[Edit]) -> str:
-    """The edits as plain text, for when they cannot be turned into a safe diff."""
     return "\n\n".join(
         f"In {path}, find:\n\n{find.rstrip()}\n\nReplace with:\n\n{replace.rstrip()}" for path, find, replace in edits
     )

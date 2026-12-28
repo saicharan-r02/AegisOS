@@ -73,7 +73,6 @@ def _is_relative_to_casefold(target: Path, root: Path) -> bool:
 
 
 def validate_path(path: str | Path, workspace_root: Path) -> Path:
-    """Resolve a path safely; denies traversal, symlinks/junctions, and secrets."""
     if not workspace_root.is_absolute():
         raise ValueError(f"workspace_root must be an absolute path. Got: '{workspace_root}'")
     canonical_root = _long_windows_path(workspace_root.resolve())

@@ -25,7 +25,7 @@ LAST_REPLY = Path(".aegis") / "last_reply.txt"
 WORKSPACE_PREFIX = "pr-pilot-"
 KEEP_WORKSPACES_ENV = "AEGIS_PR_PILOT_KEEP_WORKSPACES"
 DEFAULT_KEEP_WORKSPACES = 5
-IN_FLIGHT_GRACE_SECONDS = 15 * 60  # a clone touched this recently may still belong to a live run
+IN_FLIGHT_GRACE_SECONDS = 15 * 60  # Recently touched clones may be active.
 
 _GITHUB_ISSUE_OR_PR_RE = re.compile(
     r"https?://github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)/(?:issues|pull)/(?P<number>\d+)",
@@ -37,12 +37,12 @@ _GITHUB_LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
 
 
 def is_safe_branch(name: str) -> bool:
-    """A name git accepts as a branch and can never read as a command-line option."""
+    """Reject branch names that Git could treat as options or path traversal."""
     return bool(_SAFE_BRANCH_RE.match(name)) and ".." not in name and not name.endswith((".lock", "/", "."))
 
 
 def resolve_inside(workspace: Path, relative: str) -> Path | None:
-    """``relative`` as a file inside ``workspace``, or None if it escapes it or is git metadata."""
+    """Reject paths outside the workspace or inside Git metadata."""
     root = workspace.resolve()
     try:
         candidate = (root / relative).resolve()
@@ -285,7 +285,7 @@ def build_analysis_prompt(
 
 
 _BLOCK_KEYS = {"PATCH": "patch", "TESTS": "tests", "PR_BODY": "prBody"}
-# Models vary the markers (END FIND, SEARCH, XML closing tags), so they are read line by line.
+# Accept the marker variants used by different model responses.
 _MARKER = re.compile(
     r"^[ \t]*(?:(?P<arrows><{3,})[ \t]*(?P<end>END(?:[ _]+|\b)|/)?(?P<name>EDIT|FIND|SEARCH|REPLACE|PATCH|TESTS|PR_BODY)?"
     r"(?![A-Za-z_])[ \t:]*(?P<arg>.*?)[ \t>]*|</(?P<xml>EDIT|FIND|SEARCH|REPLACE|PATCH|TESTS|PR_BODY)>[ \t]*|>{5,} REPLACE)$"
@@ -298,7 +298,7 @@ def _unfence(body: str) -> str:
 
 
 def _split_reply(text: str, cut_off: bool) -> tuple[dict[str, Any], str]:
-    """The marked blocks of a reply, and whatever lies outside them."""
+    """Split marked blocks from the remaining reply text."""
     blocks: dict[str, Any] = {}
     edits: list[tuple[str, str, str]] = []
     outside: list[str] = []
@@ -359,19 +359,15 @@ def _split_reply(text: str, cut_off: bool) -> tuple[dict[str, Any], str]:
 
 
 def parse_analysis_reply(raw: str, cut_off: bool = False) -> dict[str, Any]:
-    """Read the JSON part and the plain-text blocks around it.
-
-    With ``cut_off`` the reply hit its length limit, so a block that runs to the end is dropped.
-    """
+    """Drop trailing blocks when the model response was cut off."""
     text = re.sub(r"<think>.*?</think>", "", raw or "", flags=re.DOTALL | re.IGNORECASE)
     blocks, outside = _split_reply(text.replace("\r\n", "\n"), cut_off)
     if "{" not in outside and "edits" in blocks:
-        return blocks  # the reply to a request for edits only
+        return blocks
     return {**extract_json_object(outside), **blocks}
 
 
 def build_edit_prompt(sources: dict[str, str], issue_text: str, plan: Any, problems: list[str]) -> str:
-    """A second, narrower request for the code change alone."""
     code = "".join(f"===== {path} =====\n{content}\n===== end of {path} =====\n" for path, content in sources.items())
     steps = "\n".join(f"- {step}" for step in plan) if isinstance(plan, list) else str(plan or "")
     return (
@@ -395,7 +391,6 @@ _EDIT_FORMAT = (
 
 
 def honest_pr_body(body: str, issue_number: int) -> str:
-    """The model's What, Why and How, with testing left for the contributor to fill in."""
     text = re.sub(
         r"^#{1,4}[ \t]*(?:Testing|Tests|Checklist)\b.*?(?=^#{1,4}[ \t]|\Z)", "", body.replace("\r\n", "\n"),
         flags=re.DOTALL | re.MULTILINE | re.IGNORECASE,
@@ -503,7 +498,6 @@ def _keep_if_no_change(data: dict[str, Any], content: str) -> dict[str, Any]:
 
 
 def _ask(llm: Any, messages: list[Any]) -> tuple[str, bool]:
-    """The reply text, and whether it stopped because it reached the length limit."""
     if hasattr(llm, "complete"):
         result = llm.complete(messages)
         reply = getattr(result, "message", result)
@@ -534,7 +528,6 @@ def _analyze_with_code(
     provider: str,
     model: str | None,
 ) -> tuple[dict[str, Any], list[str], list[str]]:
-    """Ask the model with the real files in front of it, and build the patch from its edits."""
     owner, repo, branch = repository
 
     def ask(prompt: str) -> dict[str, Any]:
@@ -554,7 +547,7 @@ def _analyze_with_code(
     sources = read_sources(client, owner, repo, branch, tree, names) if tree else {}
     data = ask(prompt_for(sources))
     if not sources and tree:
-        # The issue named no file, so read the ones the first answer points at and ask again.
+        # If the issue names no file, use paths from the first response.
         affected = data.get("affected")
         sources = read_sources(client, owner, repo, branch, tree, affected if isinstance(affected, list) else [])
         if sources:
@@ -571,7 +564,7 @@ def _analyze_with_code(
         return [edit for edit in value if isinstance(edit, tuple)] if isinstance(value, list) else []
 
     edits = usable(data.pop("edits", []))
-    # A name such as pipeline.py can fit several files, so read the one the model actually changed.
+    # Resolve ambiguous filenames before patching.
     unread = [path for path, find, _ in edits if find.strip() and path in tree and path not in sources]
     if unread:
         sources.update(read_sources(client, owner, repo, branch, tree, unread))
@@ -601,7 +594,7 @@ def _analyze_with_code(
 
 
 def _files_to_read(issue_text: str, tree: list[str]) -> list[str]:
-    """The files the issue names, plus the ones that usually go with them."""
+    """Choose issue-named files and their likely companions."""
     names = mentioned_paths(issue_text)
     if "pyproject.toml" in names:
         names.insert(0, "setup.py")
@@ -642,7 +635,7 @@ def analyze_pr_issue(
             if issue.comments:
                 parts.extend(["", "## Comments", *issue.comments])
             candidate_text = "\n".join(parts).strip()
-            # Treat as fetched only when GitHub returned real content, not fallback text.
+            # Ignore GitHub's placeholder response.
             if not candidate_text.startswith(f"# Resolve issue #{issue_number} in {owner}/{repo}"):
                 text = candidate_text
                 fetched_from_github = True
@@ -697,7 +690,7 @@ def analyze_pr_issue(
     if a.get("prBody") and ("diff --git" in patch_text or "--- " in patch_text):
         pr_body = honest_pr_body(str(a["prBody"]), issue_number)
     else:
-        # Without a patch the model's description would claim changes that do not exist.
+        # Do not claim changes when no patch was produced.
         why = str(a.get("rootCause") or "").strip()
         pr_body = (
             f"## What\nAddresses #{issue_number}.\n\n"
@@ -738,7 +731,7 @@ def _keep_workspaces_setting() -> int:
 def prune_pr_pilot_workspaces(
     keep: int | None = None, finished: Path | None = None, now: float | None = None
 ) -> list[str]:
-    """Delete oldest clones past the retention cap while sparing live in-flight ones."""
+    """Remove old clones while preserving in-flight workspaces."""
     from aegis_os.workspace.repo_manager import _reset_dir
 
     keep_count = _keep_workspaces_setting() if keep is None else max(0, keep)
@@ -773,10 +766,7 @@ def prune_pr_pilot_workspaces(
 
 
 def _patch_text(patch: str) -> str:
-    """The patch ending in exactly one newline of its own kind.
-
-    Its last line may be a blank context line, so spaces and CRLF endings must survive.
-    """
+    """Ensure one trailing newline without altering CRLF or blank context lines."""
     text = (patch or "").lstrip()
     if not text:
         return ""
@@ -831,15 +821,14 @@ def execute_pr_pilot(
     clean_patch = _patch_text(patch)
     if clean_patch and ("diff --git" in clean_patch or "--- " in clean_patch):
         proc = subprocess.run(
-            ["git", "apply", "--whitespace=nowarn", "--recount"],  # all or nothing: no .rej files
-            cwd=ws, input=clean_patch.encode("utf-8"), capture_output=True,  # bytes: text mode rewrites newlines
+            ["git", "apply", "--whitespace=nowarn", "--recount"],  # Apply atomically without .rej files.
+            cwd=ws, input=clean_patch.encode("utf-8"), capture_output=True,  # Preserve original newlines.
         )
         if proc.returncode == 0:
             applied = True
 
     if not applied:
-        # Fallback: edit affected files in one LLM pass without a blind search loop.
-        # File names come from the request (and from a language model), so never leave the clone.
+        # Resolve untrusted file names inside the clone before editing.
         candidates = [f for f in (affected_files or []) if resolve_inside(ws, f) is not None]
         if candidates:
             llm = get_llm(role="DEV", max_tokens=8192)
@@ -884,7 +873,7 @@ def execute_pr_pilot(
     tests_output = ""
     py_files = [f for f in changed if f.endswith(".py") and (ws / f).is_file()]
     if py_files:
-        # Parse only. py_compile would leave __pycache__ files that "git add -A" then commits.
+        # Avoid py_compile; its __pycache__ files would be committed.
         check = "import sys\nfor f in sys.argv[1:]: compile(open(f, 'rb').read(), f, 'exec')"
         chk = subprocess.run([sys.executable, "-I", "-c", check, *py_files], cwd=ws, capture_output=True, text=True)
         tests_output += f"syntax check exit={chk.returncode}\n{chk.stdout}{chk.stderr}".strip() + "\n"
@@ -915,7 +904,7 @@ def execute_pr_pilot(
     token = os.getenv("GITHUB_TOKEN", "").strip()
     if token and github_username:
         fork_remote = f"https://{token}@github.com/{github_username}/{repo}.git"
-        # No `-u`: it would write this token-bearing URL into the clone's .git/config.
+        # Avoid -u so the token-bearing URL is not stored in .git/config.
         push = subprocess.run(["git", "push", fork_remote, branch_name, "--force-with-lease"], cwd=ws, capture_output=True, text=True)
         if push.returncode == 0:
             try:

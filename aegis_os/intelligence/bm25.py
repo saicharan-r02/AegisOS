@@ -67,7 +67,6 @@ class BM25Index:
             df = self.term_doc_frequencies.get(term, 0)
             if df == 0:
                 continue
-            # Standard Lucene/BM25 IDF
             idf = math.log(1.0 + (self.doc_count - df + 0.5) / (df + 0.5))
 
             for doc_id, term_counts in self.doc_term_frequencies.items():

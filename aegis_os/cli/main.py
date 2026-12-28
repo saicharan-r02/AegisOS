@@ -30,7 +30,7 @@ from aegis_os.memory.recorder import record_mission_episode
 from aegis_os.pr_pilot_store import get_run_store
 from aegis_os.verification.workspace_audit import ensure_git_workspace
 
-RUN_HISTORY_CHECK_SECONDS = 5  # longest the server start waits for the database check
+RUN_HISTORY_CHECK_SECONDS = 5  # Bound startup wait for the history database.
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -288,7 +288,6 @@ def handle_run(args: argparse.Namespace, display: AegisDisplay) -> int:
     telemetry_listener = display.create_telemetry_handler()
     bus.subscribe("*", telemetry_listener)
 
-    # Forward events to the API server if one is running.
     _server_url = "http://127.0.0.1:8000"
 
     def _http_bridge(event) -> None:
@@ -304,7 +303,7 @@ def handle_run(args: argparse.Namespace, display: AegisDisplay) -> int:
             )
             urllib.request.urlopen(req, timeout=0.5)
         except Exception:
-            pass  # server not running — silent skip
+            pass  # Ignore events when the server is unavailable.
 
     bus.subscribe(
         "*", lambda e: threading.Thread(target=_http_bridge, args=(e,), daemon=True).start()
@@ -582,7 +581,7 @@ def _print_run_history_status(display: AegisDisplay) -> None:
     def check() -> None:
         try:
             store = get_run_store()
-            store.recent(1)  # connects and creates the table on first start
+            store.recent(1)  # Initialize the table on first access.
             lines.append(f"[dim]Run history   : {escape(store.describe())}[/dim]")
         except Exception as exc:
             lines.append(

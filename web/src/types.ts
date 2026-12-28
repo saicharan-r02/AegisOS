@@ -1,5 +1,4 @@
-// The backend passes model JSON through as dict[str, Any], so every value is unknown
-// and must go through the lib/format.ts helpers before rendering.
+// Model JSON stays unknown until normalized by lib/format.ts.
 export interface Analysis {
   kind?: unknown
   difficulty?: unknown
@@ -86,7 +85,6 @@ export interface IssueContext {
   issueText: string
 }
 
-/** One analysis as shown on screen. */
 export interface Run {
   id: string
   at: number

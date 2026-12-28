@@ -56,7 +56,6 @@ def build_episode(state: AgentState, error: str | None = None) -> EpisodicMemory
 def record_mission_episode(
     state: AgentState, memory_root: Path | None = None, error: str | None = None
 ) -> bool:
-    """Persist episode; returns False without raising so memory never breaks a mission."""
     try:
         MemoryStore(workspace_root=memory_root or Path.cwd()).record_episode(
             build_episode(state, error)

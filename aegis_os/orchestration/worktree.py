@@ -44,7 +44,6 @@ class WorktreeManager:
                 self.active_worktrees[task_id] = target_dir
                 return target_dir
 
-        # Fallback: copy workspace when git worktrees are unavailable.
         target_dir.mkdir(parents=True, exist_ok=True)
         for item in self.workspace_root.iterdir():
             if item.name in {".git", ".aegis", ".venv", "node_modules", "__pycache__"}:
@@ -82,7 +81,6 @@ class WorktreeManager:
             self._run_git(["merge", "--abort"])
             return False, f"Merge conflict on branch {branch_name}: {proc.stderr}"
 
-        # Fallback for non-git workspace: copy modified files back.
         for root, _, files in os.walk(str(worktree_path)):
             root_path = Path(root)
             for fname in files:

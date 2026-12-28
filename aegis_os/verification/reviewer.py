@@ -151,17 +151,17 @@ Please review the diff against the objective and output your structured JSON res
             HumanMessage(content=prompt_content),
         ]
         last_error = "no valid JSON verdict with a 'decision' field was found in the reviewer output"
-        for _attempt in range(2):  # one retry: reasoning models sometimes answer in prose first
+        for _attempt in range(2):  # Retry once because the model may answer in prose first.
             try:
                 response = self.llm.invoke(messages)
                 content = getattr(response, "content", str(response))
                 parsed = self._parse_verdict(content if isinstance(content, str) else str(content))
                 if parsed is not None:
                     return parsed
-            except Exception as exc:  # provider/network errors must not turn into approvals
+            except Exception as exc:  # Provider failures cannot approve a change.
                 last_error = f"{type(exc).__name__}: {exc}"
 
-        # Fail CLOSED: a reviewer that cannot judge must never approve.
+        # Reviewer uncertainty must fail closed.
         return ReviewReport(
             decision=ReviewDecision.CHANGES_REQUESTED,
             score=1,

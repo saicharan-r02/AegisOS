@@ -50,7 +50,7 @@ class MissionStatsResponse(BaseModel):
     total_steps: int = 0
     total_tokens: int = 0
     total_cost_usd: float = 0.0
-    success_rate: float | None = None  # completed / finished missions; None until one finishes
+    success_rate: float | None = None  # Completed / finished; None until the first finishes.
 
 
 class MissionListResponse(BaseModel):
@@ -152,7 +152,7 @@ class PRPilotExecuteRequest(BaseModel):
 
 
 class PRPilotConfigResponse(BaseModel):
-    """What this server can do, as booleans only. No secret values."""
+    """Expose configuration status without secret values."""
 
     llm_configured: bool
     github_token_configured: bool

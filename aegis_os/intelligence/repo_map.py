@@ -14,7 +14,7 @@ from aegis_os.kernel.providers import estimate_tokens
 @dataclass
 class Symbol:
     name: str
-    kind: str  # "class", "function", "method", "interface", "type"
+    kind: str  # Recognized symbol kind.
     line: int
     signature: str = ""
     docstring: str = ""

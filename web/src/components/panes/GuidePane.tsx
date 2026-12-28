@@ -10,7 +10,7 @@ export function GuidePane({ run, branch }: { run: Run; branch: string }) {
   const toggle = (step: number) => {
     setDone(done.includes(step) ? done.filter((n) => n !== step) : [...done, step])
   }
-  // Keep the commands in step with a branch name edited on the Pull request tab.
+  // Keep commands aligned with the edited branch name.
   const withBranch = (command: string) =>
     response.branch && branch && branch !== response.branch ? command.replaceAll(response.branch, branch) : command
 

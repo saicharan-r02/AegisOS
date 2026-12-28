@@ -66,7 +66,6 @@ const STEPS: { name: string; title: string; text: string; proof: ReactNode }[] =
   },
 ]
 
-/** Five steps joined by one thread that draws itself as you scroll. */
 export function Thread() {
   const box = useRef<HTMLDivElement>(null)
   const path = useRef<SVGPathElement>(null)

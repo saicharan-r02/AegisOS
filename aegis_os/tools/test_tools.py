@@ -102,7 +102,6 @@ class PytestRunnerTool(BaseAegisTool):
 
         combined = (result.stdout + "\n" + result.stderr).strip()
 
-        # Parse summary line: e.g. "5 passed, 2 failed, 1 error in 3.21s"
         summary_match = re.search(
             r"([\d]+ passed)?[,\s]*([\d]+ failed)?[,\s]*([\d]+ error)?",
             combined,
@@ -122,7 +121,7 @@ class PytestRunnerTool(BaseAegisTool):
             not result.timed_out
             and (result.exit_code == 5 or "no tests ran" in combined.lower() or "no tests collected" in combined.lower())
         )
-        # Require passed > 0 so an empty suite returning exit code 0 never passes.
+        # An empty test suite cannot pass verification.
         all_passed = result.exit_code == 0 and passed > 0 and failed == 0 and errors == 0
         summary = f"Tests: {passed} passed, {failed} failed, {errors} errors."
         if no_tests_collected:

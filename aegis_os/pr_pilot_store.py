@@ -24,13 +24,12 @@ SQLITE_PATH_ENV = "AEGIS_PR_PILOT_DB"
 DEFAULT_SQLITE_PATH = Path(".aegis") / "pr_pilot.db"
 
 TABLE = "pr_pilot_runs"
-MAX_TEXT_CHARS = 100_000  # per string field; keeps a single run to a few hundred KB
+MAX_TEXT_CHARS = 100_000  # Per-field cap keeps each stored run bounded.
 CONNECT_TIMEOUT_SECONDS = 10
-STATEMENT_TIMEOUT_MS = 15_000  # PostgreSQL gives up on a stuck statement instead of waiting forever
+STATEMENT_TIMEOUT_MS = 15_000  # Bound time spent on a stuck statement.
 MAX_RECENT_LIMIT = 500
 
-# Dedicated daemon pool isolates slow/hung databases from web request threads;
-# excess saves are dropped instead of queuing unboundedly.
+# Isolate database stalls from requests and bound queued saves.
 SAVE_WORKERS = 2
 MAX_PENDING_SAVES = 25
 
@@ -96,7 +95,7 @@ _SQLITE_SCHEMA = (
 
 @dataclass(frozen=True)
 class RunRecord:
-    kind: str  # "analyze" | "execute"
+    kind: str
     issue_url: str
     owner: str
     repo: str
@@ -308,7 +307,7 @@ class PostgresRunStore(_SqlRunStore):
         return f"PostgreSQL {parts.hostname}{port}/{parts.path.lstrip('/')}"
 
     def _prepare(self, conn: Any) -> None:
-        # SET LOCAL lasts only this transaction so it works with PgBouncer/Neon poolers.
+        # Transaction-local timeout survives PgBouncer connection pooling.
         conn.execute(f"SET LOCAL statement_timeout = {int(STATEMENT_TIMEOUT_MS)}")
 
     def _open(self) -> Any:
@@ -364,7 +363,7 @@ def reset_run_store() -> None:
 def _save(build: Callable[[], RunRecord]) -> None:
     try:
         get_run_store().record(build())
-    except Exception as exc:  # history is best-effort: never fail the user's request
+    except Exception as exc:  # History must not break the request.
         logger.warning("PR Pilot run was not saved (%s): %s", type(exc).__name__, exc)
 
 
@@ -384,7 +383,7 @@ class _SaveQueue:
         self._max_pending = max_pending
         self._jobs: queue.SimpleQueue[Callable[[], None]] = queue.SimpleQueue()
         self._cond = threading.Condition()
-        self._outstanding = 0  # queued + running
+        self._outstanding = 0
         self._started = False
 
     def submit(self, job: Callable[[], None]) -> bool:
@@ -410,7 +409,7 @@ class _SaveQueue:
             job = self._jobs.get()
             try:
                 job()
-            except Exception:  # the jobs already catch everything; this keeps the worker alive
+            except Exception:  # Keep the worker alive if a job escapes its handler.
                 logger.exception("PR Pilot save worker error")
             finally:
                 with self._cond:

@@ -32,7 +32,6 @@ class MissionPlan(BaseModel):
     risk_flags: list[str] = Field(default_factory=list)
 
 class AegisCTO(BaseAgent):
-    """Read-only CTO agent that decomposes goals into a MissionPlan."""
     def __init__(
         self,
         workspace_root: Path | None = None,
@@ -55,7 +54,6 @@ class AegisCTO(BaseAgent):
         self.workspace_root=ws_root
 
     def plan_mission(self,goal: str) -> MissionPlan:
-        """Plan a mission, retrying with stricter prompts when prose hides JSON."""
         prompt = (
             "Please analyze the following engineering goal and produce a structured "
             "Keep the plan compact (1-2 tasks max for focused bug fixes; combine code fix and test update into one task when in the same repo). "

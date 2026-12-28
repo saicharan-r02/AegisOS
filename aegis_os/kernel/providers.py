@@ -174,10 +174,10 @@ class LangChainProvider:
         input_tokens, output_tokens = response_usage(response)
         if input_tokens is None:
             input_tokens = self.count_tokens(messages)
-            if tools:  # tool schemas are sent with every request and cost real tokens
+            if tools:  # Tool schemas count toward input tokens.
                 input_tokens += estimate_tokens(json.dumps(list(tools), default=str))
         if output_tokens is None:
-            # A tool call has an empty text body but its arguments are still generated tokens.
+            # Include tool arguments even when the response body is empty.
             produced = str(response.content) + json.dumps(list(response.tool_calls or []), default=str)
             output_tokens = estimate_tokens(produced)
         latency_ms = (time.perf_counter() - started) * 1000.0

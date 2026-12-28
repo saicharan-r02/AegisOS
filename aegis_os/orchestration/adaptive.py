@@ -220,7 +220,7 @@ class AdaptiveOrchestrator:
             report = self.reviewer.review(
                 objective=goal, git_diff=diff, qa_report=qa_report, sec_report=sec_report
             )
-        except Exception as exc:  # reviewer could not even start: fail closed
+        except Exception as exc:  # Reviewer failures must fail closed.
             message = redact_sensitive_text(f"Reviewer unavailable: {type(exc).__name__}: {exc}")
             context["review"] = {"approved": False, "verdict_failed": True, "summary": message}
             return False, message, True
@@ -430,7 +430,7 @@ class AdaptiveOrchestrator:
                         task.error = None
                         task.result_summary = result_output[:300]
 
-            # Never finalize when the plan was only partly executed (e.g. loop limit reached).
+            # Incomplete plans cannot be finalized.
             if not self.dynamic_plan.is_all_completed():
                 incomplete = [
                     f"{task.task_id}:{task.status.value}"
@@ -586,7 +586,7 @@ class AdaptiveOrchestrator:
         except Exception as exc:
             partial_reason = self.state_machine.state.context_variables.get("partial_result_reason")
             if not self.state_machine.state.is_terminal:
-                # Exhausted budgets must FAIL, never PAUSE (pausing creates a resume-blocked loop).
+                # An exhausted budget must fail, not create an unresumable pause.
                 if partial_reason:
                     self.state_machine.fail_mission(
                         redact_sensitive_text(

@@ -89,13 +89,12 @@ def _intent_from_data(data: dict[str, Any]) -> AgentIntent:
 
 
 def _untrusted_block(content: str) -> str:
-    """Encode untrusted text so it cannot forge surrounding delimiters."""
+    """Encode untrusted text so it cannot forge delimiters."""
     encoded = json.dumps(redact_sensitive_text(content), ensure_ascii=True)
     encoded = encoded.replace("<", "\\u003c").replace(">", "\\u003e")
     return f"<UNTRUSTED_DATA>\n{encoded}\n</UNTRUSTED_DATA>"
 
 def parse_agent_response(content: str) -> AgentIntent:
-    """Parse AgentIntent from raw LLM output without raising."""
     text = content.strip()
     if not text:
         return AgentIntent(thought="Empty provider response.",parse_error="Model returned empty output.")
@@ -392,7 +391,7 @@ class BaseAgent:
                 failure_line = f"{name}: ERROR: {result.error}"
                 detail = (result.output or "").strip()
                 if detail and detail not in str(result.error):
-                    # Keep line-numbered syntax diagnostics so the model can fix errors.
+                    # Preserve line-numbered diagnostics for model fixes.
                     failure_line += "\n" + detail[:4000]
                 output_parts.append(failure_line)
             if result is not None:
@@ -530,7 +529,7 @@ class BaseAgent:
         content=response.content if isinstance(response,AIMessage) else str(response)
         if not isinstance(content,str):
             content="\n".join(str(part.get("text","")) for part in content if isinstance(part,dict))
-        # Debug logging is opt-in and redacted because raw prompts may hold secrets.
+        # Debug logs are opt-in and redact potentially sensitive prompts.
         if os.getenv("AEGIS_DEBUG_RAW_MODEL_OUTPUT") == "1":
             safe_content = redact_sensitive_text(str(content))
             safe_calls = redact_sensitive_value(calls)
@@ -610,7 +609,7 @@ class BaseAgent:
             if record.status==StepStatus.APPROVAL_REQUIRED:
                 break
 
-            # Zero tests cannot verify code; stop repeating empty pytest runs.
+            # Empty pytest runs cannot verify changes.
             if (
                 record.tool_result
                 and "NO_TESTS_COLLECTED" in (record.tool_result.output or "")

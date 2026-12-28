@@ -84,7 +84,7 @@ export function PatchPane({ run, files, patch, draft, config }: Props) {
         <p className="alert warn">{response.files_read?.length ? 'The model read the code but did not send a change. Analyze the issue again.' : 'No patch was generated. Paste the relevant code into the form and analyze again.'}</p>
       )}
 
-      {/* The server only allows this from the computer it runs on. */}
+      {/* Only the local server can run this action. */}
       {config?.execute === 'local' && (
         <section className="execute">
           <div>

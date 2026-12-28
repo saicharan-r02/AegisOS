@@ -74,7 +74,7 @@ class _SuppressShutdownErrors(logging.Filter):
 
 
 class _SuppressWindowsResetNoise(logging.Filter):
-    """Windows/Proactor prints a scary but harmless traceback when a browser tab closes."""
+    """Filter harmless Windows connection-reset tracebacks."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         if record.exc_info and isinstance(record.exc_info[1], ConnectionResetError):
@@ -130,7 +130,7 @@ def _safe_put(queue: asyncio.Queue[dict[str, Any]], item: dict[str, Any]) -> Non
     except asyncio.QueueFull:
         pass
 
-# Streamed LLM tokens arrive by the thousand and would drown useful events.
+# Omit streamed tokens to reduce event noise.
 _NOISY_EVENTS = frozenset({"LLMTokenEvent"})
 
 
@@ -151,7 +151,7 @@ async def lifespan(app: FastAPI):
     _loop=asyncio.get_running_loop()
     yield
     _loop=None
-    await asyncio.to_thread(wait_for_pending_saves, 5.0)  # let in-flight run saves finish, briefly
+    await asyncio.to_thread(wait_for_pending_saves, 5.0)  # Let pending saves finish during shutdown.
     for ctrl in _mission_controls.values():
         if ctrl.get("status") in {"RUNNING","PAUSED"}:
             ctrl["status"] = "CANCELLED"
@@ -173,7 +173,7 @@ _allowed_origins=os.getenv(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins if "*" not in _allowed_origins else ["*"],
-    # Browsers refuse "any origin" together with credentials, and this API uses none.
+    # Wildcard origins cannot be combined with credentials.
     allow_credentials="*" not in _allowed_origins,
     allow_methods=["*"],
     allow_headers=["*"]
@@ -192,7 +192,7 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     path = request.url.path
-    # The interactive API docs load their assets from a CDN, so they keep the default policy.
+    # Interactive API docs load assets from a CDN.
     if path == "/pr-pilot" or path.startswith("/assets/"):
         response.headers.setdefault("Content-Security-Policy", _UI_CSP)
     return response
@@ -200,7 +200,6 @@ async def security_headers_middleware(request: Request, call_next):
 
 @app.get("/healthz", include_in_schema=False)
 def healthz() -> dict[str, str]:
-    """Liveness probe. Outside /api so it needs no token."""
     return {"status": "ok"}
 
 
@@ -233,7 +232,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
 def reap_interrupted_missions(
     store: CheckpointStore, older_than_seconds: float = _STALE_MISSION_SECONDS
 ) -> int:
-    """Mark dead missions FAILED without disturbing active runs in other processes."""
+    """Reap stale missions without affecting runs active in other processes."""
     reaped = 0
     now = datetime.now(UTC)
     for row in store.list_missions():
@@ -278,7 +277,7 @@ def init_app(db_path: Path) -> None:
         logger.exception("Stale-mission cleanup failed")
 
 def resolve_workspace(raw: str | None, session_id: str | None = None) -> Path:
-    """Use an isolated folder when blank or '.', else the explicit path."""
+    """Use a per-session folder when no workspace is supplied."""
     isolated = Path.cwd() / "workspaces" / (session_id or "default")
     value = (raw or "").strip()
     if (
@@ -440,7 +439,7 @@ def _run_mission(
             strategy=req.strategy,
         )
         orchestrator.execute_mission(goal)
-    except Exception as exc:  # the thread must never die silently
+    except Exception as exc:  # Keep the mission worker alive after errors.
         logger.exception("Mission %s crashed", session_id)
         error = f"{type(exc).__name__}: {exc}"
         try:
@@ -598,7 +597,7 @@ async def launch_mission(req: MissionLaunchRequest):
     if working_branch:
         state.context_variables["working_branch"] = working_branch
 
-    await asyncio.to_thread(global_store.save_checkpoint, state)  # Persist before returning so the registry sees the mission immediately.
+    await asyncio.to_thread(global_store.save_checkpoint, state)  # Persist before registering the mission.
     _mission_controls[session_id] = {
         "status": "RUNNING",
         "workspace": str(workspace),
@@ -792,7 +791,7 @@ def _control(session_id: str, action: str, new_status: str, done: str) -> Missio
 def _resume_budget_block_reason(state: AgentState) -> str | None:
     if state.current_step_index >= state.max_steps:
         return f"Step budget exhausted ({state.current_step_index}/{state.max_steps} steps)."
-    # Reserve one token so a mission exactly at its ceiling is also considered exhausted.
+    # Reserve one token so a mission at its ceiling cannot resume.
     return state.budget_limit_reason(completion_reserve=1)
 
 
@@ -802,7 +801,7 @@ def _resume_persisted_mission(
     from aegis_os.kernel.llm import load_runtime_config
 
     runtime = load_runtime_config()
-    # Clamp inflated limits persisted by older Resume handlers to current ceilings.
+    # Prevent old resumes from restoring over-limit budgets.
     state.max_tokens = min(state.max_tokens, runtime.max_tokens)
     if runtime.max_cost_usd is not None:
         state.max_cost_usd = (
@@ -849,7 +848,7 @@ def _resume_persisted_mission(
     state.context_variables.pop("failure_reason", None)
     state.context_variables.pop("partial_result_reason", None)
     state.context_variables.pop("approval_required_for_step", None)
-    # Keep the original hard budget on resume; never add hidden headroom.
+    # Resume keeps the original hard budget.
 
     if global_store:
         global_store.save_checkpoint(state)
@@ -1075,7 +1074,7 @@ def serve_root() -> RedirectResponse:
     return RedirectResponse(url="/pr-pilot")
 
 
-# Return 404 instead of 500 while the built UI assets do not exist.
+# Missing UI assets should return 404.
 class _UIAssets(StaticFiles):
     async def check_config(self) -> None:
         return None

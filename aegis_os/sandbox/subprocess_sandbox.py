@@ -81,7 +81,7 @@ class SubprocessSandbox(SandboxExecutor):
                 raw_stdout, raw_stderr = process.communicate(timeout=active_quota.timeout_seconds)
             except subprocess.TimeoutExpired:
                 _kill_process_tree(process.pid)
-                # Drain pipes after kill to avoid resource leaks
+                # Drain pipes after kill to avoid resource leaks.
                 raw_stdout, raw_stderr = process.communicate()
                 timed_out = True
 

@@ -1,10 +1,5 @@
 import { CODE, FIXED_LINE, TORN_LINE, clamp, colours, gapAt, openAt, tornChar } from './geometry.ts'
 
-/*
-  Code drawn as cloth on a canvas. Each character hangs on a spring, so the pointer
-  pushes it aside. One line is torn; dragging the needle across the page sews it up.
-*/
-
 interface Glyph {
   line: number
   column: number
@@ -60,7 +55,6 @@ export class Fabric {
     canvas.addEventListener('pointerleave', this.leave)
   }
 
-  /** Read the theme colours from CSS, then redraw. */
   restyle() {
     const style = getComputedStyle(this.canvas)
     for (const name of ['text', 'muted', 'accent', 'ok', 'bad', 'bg-sunken']) this.ink[name] = style.getPropertyValue(`--${name}`).trim()
@@ -85,7 +79,6 @@ export class Fabric {
     for (const g of this.glyphs) {
       const home = this.home(g)
       if (first && !this.options.reduced) {
-        // the cloth assembles itself on first sight
         g.x = home.x + (Math.random() - 0.5) * box.width * 0.6
         g.y = home.y + (Math.random() - 0.5) * box.height
       } else {
@@ -127,7 +120,6 @@ export class Fabric {
     return this.height / 2
   }
 
-  /** A smaller needle on phones, so it does not cover the code. */
   private get scale() {
     return this.width < 520 ? 0.55 : 1
   }
@@ -207,7 +199,7 @@ export class Fabric {
 
   private tick = (now: number) => {
     this.raf = 0
-    // advance by elapsed time, so a slow machine sees the same motion with fewer frames
+    // Preserve motion speed when frames are skipped.
     const steps = Math.min(6, Math.max(1, Math.round((now - this.last) / 16.7)))
     let busy = false
     for (let i = 0; i < steps; i++) busy = this.step()
@@ -215,7 +207,6 @@ export class Fabric {
     if (busy) this.wake()
   }
 
-  /** One sixtieth of a second of motion. Returns whether anything is still moving. */
   private step() {
     let busy = this.dragging
     if (this.goal !== null) {
@@ -262,7 +253,6 @@ export class Fabric {
     const half = leading * 0.55
     ctx.clearRect(0, 0, width, this.height)
 
-    // the tear, from edge to edge
     ctx.beginPath()
     for (let x = 0; x <= width; x += 9) ctx.lineTo(x, mid - half - this.opening(x) * 0.8 - (Math.round(x / 9) % 2) * this.opening(x) * 0.18)
     for (let x = width; x >= 0; x -= 9) ctx.lineTo(x, mid + half + this.opening(x) * 0.8 + (Math.round(x / 9) % 3) * this.opening(x) * 0.09)
@@ -273,7 +263,6 @@ export class Fabric {
     ctx.strokeStyle = this.needle >= 1 ? ink.ok : ink.bad
     ctx.globalAlpha = 0.65
     ctx.stroke()
-    // loose threads along the unsewn part
     for (let x = needleX + 30; x < width; x += 37) {
       const open = this.opening(x)
       if (open < 3) continue
@@ -286,7 +275,6 @@ export class Fabric {
     }
     ctx.globalAlpha = 1
 
-    // the seam behind the needle
     ctx.strokeStyle = ink.accent
     ctx.lineWidth = 2.4
     ctx.lineCap = 'round'
@@ -301,7 +289,6 @@ export class Fabric {
       }
     }
 
-    // characters
     ctx.font = `500 ${this.size}px ${FONT}`
     ctx.textBaseline = 'middle'
     const sewnColumns = Math.floor((needleX - this.left) / this.cell)
@@ -328,7 +315,6 @@ export class Fabric {
 
   private drawNeedle(x: number, y: number) {
     const { ctx, ink } = this
-    // thread trailing back to the last stitch
     ctx.strokeStyle = ink.accent
     ctx.lineWidth = 2
     ctx.beginPath()

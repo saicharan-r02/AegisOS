@@ -25,7 +25,7 @@ class _ASTMatch:
         self.line = line
         self.kind = kind
         self.name = name
-        self.qualified = qualified  # e.g., ClassName.method_name
+        self.qualified = qualified
 
     def __str__(self) -> str:
         return f"{self.file}:{self.line} [{self.kind}] {self.qualified}"

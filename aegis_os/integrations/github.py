@@ -34,8 +34,6 @@ class GitHubIssue:
 
 
 class GitHubAPIError(RuntimeError):
-    """A non-2xx answer from the GitHub REST API."""
-
     def __init__(self, status: int, endpoint: str, detail: str) -> None:
         super().__init__(f"GitHub API {status} on {endpoint}: {detail[:300]}")
         self.status = status
@@ -43,7 +41,7 @@ class GitHubAPIError(RuntimeError):
 
 
 def describe_github_error(exc: Exception, has_token: bool) -> str:
-    """One actionable sentence about why GitHub could not be read. Never includes secrets."""
+    """Return a user-facing error without exposing secrets."""
     if isinstance(exc, GitHubAPIError):
         if exc.status in {403, 429} and "rate limit" in exc.detail.lower():
             hint = "" if has_token else " Set GITHUB_TOKEN on the server to raise the limit."
@@ -66,7 +64,6 @@ class GitHubIntegration:
 
     def __init__(self, token: str | None = None) -> None:
         self.token = token or os.getenv("GITHUB_TOKEN", "").strip() or None
-        #: Why the latest ``fetch_issue`` fell back to placeholder text ("" if it did not).
         self.last_fetch_error = ""
 
     def parse_issue_url(self, url: str) -> tuple[str, str, int] | None:
@@ -167,7 +164,7 @@ class GitHubIntegration:
         return [int(item["number"]) for item in data if isinstance(item, dict) and item.get("state") == "open"]
 
     def ref_exists(self, owner: str, repo: str, ref: str) -> bool | None:
-        """Whether a tag, branch or commit is there. None when GitHub cannot say."""
+        """Return None when GitHub cannot determine whether the ref exists."""
         try:
             self._api_request("GET", f"/repos/{owner}/{repo}/commits/{quote(ref, safe='')}")
         except GitHubAPIError as exc:
@@ -177,12 +174,12 @@ class GitHubIntegration:
         return True
 
     def list_files(self, owner: str, repo: str, branch: str) -> list[str]:
-        """Every file path on ``branch``. GitHub shortens the list for very large repositories."""
+        """List paths on the branch; GitHub truncates very large trees."""
         data = self._api_request("GET", f"/repos/{owner}/{repo}/git/trees/{quote(branch, safe='')}?recursive=1")
         return [item["path"] for item in data.get("tree", []) if item.get("type") == "blob"]
 
     def read_file(self, owner: str, repo: str, path: str, branch: str) -> str:
-        """The text of one file, or "" if it is not UTF-8 text small enough for the contents API."""
+        """Return empty text for unsupported or oversized content."""
         endpoint = f"/repos/{owner}/{repo}/contents/{quote(path)}?ref={quote(branch, safe='')}"
         data = self._api_request("GET", endpoint)
         if not isinstance(data, dict) or data.get("encoding") != "base64":
@@ -193,7 +190,6 @@ class GitHubIntegration:
             return ""
 
     def fetch_default_branch(self, owner: str, repo: str) -> str:
-        """The repository's default branch, or "" when it cannot be read."""
         try:
             data = self._api_request("GET", f"/repos/{owner}/{repo}")
         except Exception as exc:

@@ -56,7 +56,7 @@ def audit_test_changes(
         status, _, rel_path = line.partition("\t")
         rel_path = rel_path.strip()
         if status not in {"M", "D"} or not rel_path or not is_test_file(rel_path):
-            continue  # new test files (A) cannot weaken existing coverage
+            continue  # New test files cannot weaken existing coverage.
 
         before = _git(root, "show", f"{base_commit}:{rel_path}")
         if before is None or before.returncode != 0:

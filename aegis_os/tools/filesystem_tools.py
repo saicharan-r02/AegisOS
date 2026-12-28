@@ -149,7 +149,7 @@ class WriteFileTool(BaseAegisTool):
                     )
                 )
 
-        # Write to a temp file then rename so interrupted writes cannot corrupt target.
+        # Replace atomically so an interrupted write cannot corrupt the file.
         temp_path = safe_path.with_suffix(safe_path.suffix + ".aegis_tmp")
         try:
             temp_path.write_text(args.content, encoding="utf-8")

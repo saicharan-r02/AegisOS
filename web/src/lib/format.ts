@@ -18,7 +18,7 @@ export function parseIssueForm(rawUrl: string, rawUsername: string, rawIssueText
   }
 }
 
-// The API expects an empty string, not the UI placeholder, when the username is omitted.
+// Send an empty value instead of the UI placeholder.
 export function usernameForApi(username: string): string {
   return username === PLACEHOLDER_USERNAME ? '' : username
 }
@@ -34,7 +34,7 @@ export function itemText(item: unknown): string {
   return typeof item === 'string' ? item : JSON.stringify(item)
 }
 
-// Models sometimes return a string or object instead of a list; a lone string becomes one item.
+// Normalize a lone model string as one list item.
 export function asItems(value: unknown): unknown[] {
   if (Array.isArray(value)) return value
   return typeof value === 'string' && value.trim() ? [value] : []

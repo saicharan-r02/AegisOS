@@ -42,7 +42,6 @@ class MCPToolWrapper(BaseAegisTool):
 
     def _execute(self, args: BaseModel) -> ToolResult:
         kwargs = args.model_dump()
-        # Check command policy before dispatching to external MCP server
         command_candidate = f"{self.name} {json.dumps(kwargs)}"
         eval_result = self.policy.evaluate(command_candidate, self.workspace_root)
         if eval_result.tier == CommandTier.DENY:

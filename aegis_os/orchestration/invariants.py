@@ -13,8 +13,6 @@ class InvariantResult(BaseModel):
 
 
 class HardInvariantEngine:
-    """Enforces non-bypassable QA, SEC, Reviewer, and test-integrity gates."""
-
     @classmethod
     def evaluate(
         cls,

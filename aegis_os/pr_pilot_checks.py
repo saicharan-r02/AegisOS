@@ -1,5 +1,3 @@
-"""Faults in an analysis that can be found without running anything."""
-
 from __future__ import annotations
 
 import ast
@@ -14,7 +12,6 @@ _USES = re.compile(r"^[ \t]*(?:-[ \t]+)?uses:[ \t]*['\"]?([\w.-]+)/([\w.-]+)(?:/
 
 
 def issue_warnings(issue: Any, username: str) -> list[str]:
-    """Reasons to ask the maintainers before working on an issue."""
     found: list[str] = []
     if getattr(issue, "state", "open") == "closed":
         found.append("This issue is closed. Pick an open one.")
@@ -32,7 +29,6 @@ def issue_warnings(issue: Any, username: str) -> list[str]:
 
 
 def unchecked_test_warnings(code: str) -> list[str]:
-    """Python test code that could never fail. Other languages are not judged."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -58,7 +54,6 @@ def unchecked_test_warnings(code: str) -> list[str]:
 
 
 def action_warnings(patch: str, client: Any) -> list[str]:
-    """GitHub Actions the change adds that GitHub cannot find."""
     if client is None or not hasattr(client, "ref_exists"):
         return []
     is_diff = "diff --git" in patch
@@ -79,7 +74,6 @@ def action_warnings(patch: str, client: Any) -> list[str]:
 
 
 def contributing_path(tree: Sequence[str]) -> str | None:
-    """Where the contributing guide is. "" if the repository has none, None if unknown."""
     if not tree:
         return None
     return next((path for path in _CONTRIBUTING if path in tree), "")
