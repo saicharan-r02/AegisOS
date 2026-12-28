@@ -60,7 +60,7 @@ def test_reviewer_does_not_approve_when_output_is_not_json():
     report = _review(llm)
     assert report.decision == ReviewDecision.CHANGES_REQUESTED
     assert report.verdict_failed and not report.is_approved
-    assert llm.invoke.call_count == 2  # one retry
+    assert llm.invoke.call_count == 2
 
 
 def test_reviewer_does_not_approve_when_llm_raises():
@@ -163,9 +163,9 @@ def test_reviewer_rejection_triggers_repair_and_reviewer_sees_new_files(repo: Pa
     assert summary.status == MissionStatus.COMPLETED
     assert summary.repair_cycles == 1
     assert len(reviewer.diffs) == 2
-    assert "+++ b/app.py" in reviewer.diffs[0]           # new uncommitted file was reviewed
+    assert "+++ b/app.py" in reviewer.diffs[0]
     repair_prompt = dev.run.call_args_list[-1].args[0]
-    assert "divide() ignores zero" in repair_prompt      # reviewer feedback reaches Dev
+    assert "divide() ignores zero" in repair_prompt
 
 
 def test_test_deletion_is_caught_by_the_gate_then_repaired(repo: Path):
@@ -174,9 +174,9 @@ def test_test_deletion_is_caught_by_the_gate_then_repaired(repo: Path):
     def dev_run(prompt: str, *a, **k) -> str:
         calls["n"] += 1
         path = repo / "tests" / "test_math.py"
-        if calls["n"] == 1:   # cheating: delete the inconvenient test
+        if calls["n"] == 1:
             path.write_text("def test_add():\n    assert 1 + 1 == 2\n")
-        else:                 # repair: restore it
+        else:
             path.write_text(TEST_FILE)
         return "done"
 

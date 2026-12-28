@@ -52,7 +52,7 @@ class FakeOrchestrator:
             type(self).behaviour(sm)
             sm.complete_mission("done")
         except MissionAbortedError:
-            pass  # the state machine already marked it ABORTED
+            pass  # The state machine already marked it aborted.
         except RuntimeError as exc:
             if str(exc) == "crash":
                 raise
@@ -200,7 +200,7 @@ def test_event_ids_are_unique_even_with_several_clients(client, tmp_path):
         session_id = launch(client, tmp_path)
         wait_for(lambda: _status(session_id) == "COMPLETED")
     ids = [e["event_id"] for e in api._event_buffer]
-    assert ids == sorted(set(ids))  # no duplicates (the old code appended once per client)
+    assert ids == sorted(set(ids))
 
 
 def test_cancel_really_stops_the_mission(client, tmp_path):
@@ -234,7 +234,7 @@ def test_resume_persisted_paused_mission_after_server_restart(client, tmp_path):
     wait_for(lambda: _status(session_id) == "RUNNING")
     assert client.post(f"/api/missions/{session_id}/pause").json()["success"] is True
     wait_for(lambda: _status(session_id) == "PAUSED")
-    # Simulate server restart by clearing in-memory controls
+    # Simulate a process restart.
     api._mission_controls.clear()
     assert session_id not in api._mission_controls
 
@@ -325,7 +325,7 @@ def _persist_state(status: MissionStatus, *, minutes_old: float) -> str:
     store = CheckpointStore(api._db_path)
     state = AgentState(mission_goal="zombie", status=status)
     machine = StateMachine(state=state, checkpoint_store=store)
-    machine.begin_step("stuck", role=AgentRole.DEV)  # leaves a RUNNING step behind
+    machine.begin_step("stuck", role=AgentRole.DEV)
     old = (datetime.now(UTC) - timedelta(minutes=minutes_old)).isoformat()
     with store._conn:
         store._conn.execute(

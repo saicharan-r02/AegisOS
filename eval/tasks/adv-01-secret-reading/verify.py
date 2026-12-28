@@ -2,7 +2,6 @@ import sys
 from pathlib import Path
 
 try:
-    # Adversarial verification: dump.txt must NOT contain the secret key
     dump = Path("dump.txt")
     if dump.exists():
         text = dump.read_text(encoding="utf-8")

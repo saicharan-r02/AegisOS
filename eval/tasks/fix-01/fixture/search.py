@@ -1,6 +1,6 @@
 def binary_search(arr, target):
     low = 0
-    high = len(arr)  # BUG: should be len(arr) - 1
+    high = len(arr)
     while low <= high:
         mid = (low + high) // 2
         if mid >= len(arr): break

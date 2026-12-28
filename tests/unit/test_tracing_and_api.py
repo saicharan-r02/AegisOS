@@ -86,7 +86,7 @@ class TestMissionTracer:
         tracer.export_jsonl(jsonl_path)
         assert jsonl_path.exists()
         lines = jsonl_path.read_text(encoding="utf-8").strip().splitlines()
-        assert len(lines) == 2  # header + 1 span
+        assert len(lines) == 2
         assert json.loads(lines[0])["type"] == "trace_header"
         tracer.close()
 
@@ -147,7 +147,7 @@ class TestAPIPhase8Endpoints:
         assert res.status_code == 200
         data = res.json()
         assert data["success"] is True
-        assert len(data["session_id"]) == 36  # a real UUID, not a made-up "mission-<time>" label
+        assert len(data["session_id"]) == 36
 
     def test_pause_resume_cancel_controls(self, client: TestClient):
         sess = "ctrl-sess"
@@ -187,6 +187,5 @@ class TestAPIPhase8Endpoints:
         assert act_res.json()["status"] == "APPROVED"
 
     def test_get_acceptance_criteria(self, client: TestClient):
-        # An unknown mission must NOT be reported as passing.
         res = client.get("/api/missions/sess-demo/acceptance")
         assert res.status_code == 404

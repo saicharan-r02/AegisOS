@@ -16,7 +16,7 @@ def tmp_workspace(tmp_path: Path) -> Path:
 
 @pytest.fixture(autouse=True)
 def fresh_analyze_limit()->None:
-    """The analyze rate limit is process wide, so one test must not use up the next one's."""
+    # Reset the process-wide limit between tests.
     from aegis_os.pr_pilot_access import reset_analyze_limit
 
     reset_analyze_limit()

@@ -104,7 +104,6 @@ class TestHardInvariants:
         assert all(r.passed for r in results)
 
     def test_hard_invariant_rejects_zero_tests(self) -> None:
-        # 0 tests executed is a violation: must have verified changes!
         qa = TestReport(passed=0, failed=0, errors=0, findings=[])
         sec = SecurityReport(audit_target=".", findings=[], summary=SecuritySummary(critical=0, high=0, medium=0, low=0))
 

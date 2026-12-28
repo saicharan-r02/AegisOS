@@ -107,8 +107,8 @@ def test_tool_call_replies_are_not_counted_as_one_token():
     provider = LangChainProvider("nvidia", "m", Fake())
     schema = [{"name": "write_file", "description": "d" * 400, "parameters": {"type": "object"}}]
     usage = provider.complete([HumanMessage(content="hi")], tools=schema).usage
-    assert usage.output_tokens >= 150      # ~800 chars of arguments were generated
-    assert usage.input_tokens >= 100       # tool schemas are part of every request
+    assert usage.output_tokens >= 150  # Tool arguments count toward output tokens.
+    assert usage.input_tokens >= 100  # Tool schemas count toward input tokens.
 
 
 def _git_out(root: Path, *args: str) -> str:
@@ -130,7 +130,7 @@ def test_ensure_git_workspace_leaves_an_existing_repo_alone(tmp_path: Path):
 
 
 def test_a_folder_inside_another_repo_gets_its_own_repo(tmp_path: Path):
-    ensure_git_workspace(tmp_path)               # the "parent project"
+    ensure_git_workspace(tmp_path)
     child = tmp_path / "workspace"
     ok, _ = ensure_git_workspace(child)
     assert ok and (child / ".git").exists()

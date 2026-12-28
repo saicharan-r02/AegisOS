@@ -25,13 +25,13 @@ def test_prose_is_flagged_conversational_but_json_final_is_not():
 def test_prose_then_tool_call_recovers_after_nudge():
     agent = _agent([PROSE, TOOL_JSON, '{"thought": "done", "final_answer": "ok"}'])
     records = agent.run_task("do it", max_iterations=6)
-    assert records[0].status != StepStatus.SUCCESS          # prose was NOT accepted as success
+    assert records[0].status != StepStatus.SUCCESS
     assert any(r.tool_name == "add" and r.status == StepStatus.SUCCESS for r in records)
 
 
 def test_prose_forever_fails_honestly_instead_of_faking_success():
     agent = _agent([PROSE] * 10)
-    # 2 reminders + 1 honest failure == the state machine's 3-strike stagnation limit
+    # Two reminders precede the three-strike failure limit.
     records = agent.run_task("do it", max_iterations=3)
     assert len(records) == 3
     assert all(r.status != StepStatus.SUCCESS for r in records)

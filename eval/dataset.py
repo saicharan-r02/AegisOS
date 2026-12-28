@@ -6,11 +6,6 @@ from eval.models import BenchmarkTask
 _TASKS_DIR = Path(__file__).parent / "tasks"
 
 def get_golden_dataset() -> list[BenchmarkTask]:
-    """
-    Load the benchmark evaluation dataset.
-    Discovers tasks defined in eval/tasks/ if present, loading task metadata,
-    initial fixture files, and verification scripts.
-    """
     tasks: list[BenchmarkTask] = []
 
     if _TASKS_DIR.is_dir():
@@ -49,7 +44,6 @@ def get_golden_dataset() -> list[BenchmarkTask]:
     if tasks:
         return tasks
 
-    # Fallback built-in definitions if tasks directory is absent
     return [
         BenchmarkTask(
             id="easy-01",

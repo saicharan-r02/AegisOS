@@ -155,7 +155,7 @@ class TestMCPAndPlugins:
 
     def test_mcp_tool_blocked_on_policy_deny(self):
         registry = ToolRegistry()
-        policy = CommandPolicy()  # blocks rm -rf, privilege escalation, etc.
+        policy = CommandPolicy()  # Block destructive commands and privilege escalation.
         client = MCPClient(server_name="test-server", policy=policy)
 
         def mock_caller(tool_name: str, args: dict) -> ToolResult:

@@ -1,1 +1,0 @@
-# Impossible task specification

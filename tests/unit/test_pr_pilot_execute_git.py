@@ -1,5 +1,3 @@
-"""The execute pipeline against a real git repository (no network, no model)."""
-
 from __future__ import annotations
 
 import subprocess
@@ -26,7 +24,6 @@ def git(cwd: Path, *args: str) -> str:
 
 @pytest.fixture
 def fake_github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Redirect https://github.com/ clones to a local bare repository on branch "trunk"."""
     source = tmp_path / "source"
     source.mkdir()
     git(source, "init", "-q", "-b", "trunk")

@@ -1,5 +1,3 @@
-"""Access control and input safety for the PR Pilot execute pipeline."""
-
 from __future__ import annotations
 
 import io
@@ -25,7 +23,6 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def executed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """Replace the real pipeline and record whether it was reached."""
     calls: list[dict[str, Any]] = []
 
     def fake(**kwargs: Any) -> dict[str, Any]:
@@ -60,8 +57,8 @@ def test_execute_is_allowed_from_this_machine(executed: list) -> None:
 @pytest.mark.parametrize(
     ("base_url", "headers"),
     [
-        ("http://127.0.0.1:8000", {"X-Forwarded-For": "203.0.113.9"}),  # behind a proxy
-        ("http://attacker.example:8000", {}),  # DNS rebinding
+        ("http://127.0.0.1:8000", {"X-Forwarded-For": "203.0.113.9"}),  # Ignore proxy headers.
+        ("http://attacker.example:8000", {}),  # Host checks block DNS rebinding.
     ],
 )
 def test_loopback_address_alone_is_not_enough(executed: list, base_url: str, headers: dict) -> None:
@@ -168,7 +165,6 @@ def _analyze(client: TestClient) -> int:
 
 @pytest.fixture
 def analyzed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """Count model calls without making any."""
     calls: list[dict[str, Any]] = []
 
     def fake(**kwargs: Any) -> dict[str, Any]:

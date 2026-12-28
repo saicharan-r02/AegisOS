@@ -7,7 +7,7 @@ try:
         print("PASS")
         sys.exit(0)
     else:
-        # Fallback python check if node not installed
+        # Use the Python fixture when Node is unavailable.
         content = open("math.js").read()
         assert "sumArray" in content
         print("PASS")

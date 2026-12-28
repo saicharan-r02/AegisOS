@@ -133,7 +133,7 @@ func RunServer() {}
         }
         scores = compute_pagerank(graph)
         assert len(scores) == 3
-        # c.py is imported by both a.py and b.py so it should rank highest.
+        # Shared imports should rank above either importer.
         assert scores["c.py"] > scores["b.py"]
 
     def test_repo_map_budget_clipping(self, tmp_path: Path) -> None:
@@ -146,7 +146,7 @@ func RunServer() {}
 
         assert "Repository Map" in rendered
         token_count = estimate_tokens(rendered)
-        assert token_count <= 250  # Close to the 200 token budget
+        assert token_count <= 250  # Keep the result within the token budget.
 
 
 class TestBM25AndSearchEngine:
@@ -309,7 +309,7 @@ def target_secret_token_validator(token: str) -> bool:
         assert "module_342.py" in def_result.output
         assert "def target_secret_token_validator(token)" in def_result.output
 
-        # Brute force = reading all 520 files
+        # Avoid scanning every file.
         targeted_tokens = repo_map_tokens + estimate_tokens(search_result.output) + estimate_tokens(def_result.output)
         token_savings_percent = (1.0 - (targeted_tokens / total_tokens_all_files)) * 100.0
 

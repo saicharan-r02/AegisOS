@@ -58,7 +58,6 @@ class AegisJudge:
             summary = orchestrator.execute_mission(task.goal)
             duration_sec = time.time() - start_time
 
-            # Count steps and preserve a redacted, compact diagnostic trace.
             step_records=store.list_steps(summary.session_id) if summary.session_id else []
             total_steps=len(step_records)
             trace=[]

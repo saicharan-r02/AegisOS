@@ -27,7 +27,7 @@ from aegis_os.pr_pilot_store import (
     save_execution,
 )
 
-# the package re-exports a function called ``main``, so the module is loaded by name
+# Load directly because the package re-exports main.
 cli_main = importlib.import_module("aegis_os.cli.main")
 
 ISSUE_URL = "https://github.com/octo/demo/issues/7"
@@ -235,7 +235,7 @@ def test_unsupported_scheme_is_rejected_without_echoing_credentials(
 
 
 def test_postgres_without_the_driver_gives_an_actionable_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(sys.modules, "psycopg", None)  # makes `import psycopg` fail
+    monkeypatch.setitem(sys.modules, "psycopg", None)
 
     with pytest.raises(RuntimeError, match="psycopg"):
         PostgresRunStore("postgresql://u:p@host/db")
@@ -268,7 +268,7 @@ def test_execution_record_rejects_a_url_that_is_not_a_github_issue(
         RunRecord.from_execution({"issue_url": "https://example.com/nope"}, None)
 
     with caplog.at_level(logging.WARNING, logger="aegis_os.pr_pilot_store"):
-        save_execution({"issue_url": "https://example.com/nope"}, None)  # best-effort: no raise
+        save_execution({"issue_url": "https://example.com/nope"}, None)
     assert "PR Pilot run was not saved (ValueError)" in caplog.text
 
 
@@ -294,7 +294,7 @@ def test_saving_never_raises_when_the_database_is_down(
 def test_saving_survives_a_bad_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "mysql://root:pw@db/app")
 
-    save_analysis(_analysis_response({"summary": "x"}))  # must not raise
+    save_analysis(_analysis_response({"summary": "x"}))
 
 
 @pytest.fixture
@@ -317,23 +317,23 @@ def test_a_hung_database_never_blocks_callers_and_the_backlog_is_capped(
             pr_pilot_store.submit_analysis_save(_analysis_response(None))
     elapsed = time.perf_counter() - started
 
-    assert elapsed < 1.0  # 200 hand-offs while the database is hung
-    assert caplog.text.count("saves are already waiting on the database") == 195  # 200 - 5 allowed
+    assert elapsed < 1.0  # Keep 200 hand-offs nonblocking while storage hangs.
+    assert caplog.text.count("saves are already waiting on the database") == 195
     deadline = time.monotonic() + 5
     while hung_store.calls < 2 and time.monotonic() < deadline:
         time.sleep(0.01)
     time.sleep(0.2)
-    assert hung_store.calls == 2  # only the two save workers ever wait on the database
+    assert hung_store.calls == 2  # Only the two save workers wait on storage.
 
 
 def test_other_pages_stay_fast_while_the_database_hangs(
     client: TestClient, hung_store: _HungStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(api, "analyze_pr_issue", lambda **_: _Analysis(_analysis_response(None)))
-    monkeypatch.setenv("AEGIS_PR_PILOT_ANALYZE_PER_MINUTE", "0")  # this test is about speed
+    monkeypatch.setenv("AEGIS_PR_PILOT_ANALYZE_PER_MINUTE", "0")
 
     slowest = 0.0
-    for _ in range(60):  # more runs than the web server has worker threads (40)
+    for _ in range(60):
         started = time.perf_counter()
         assert client.post("/api/pr-pilot/analyze", json={"issue_url": ISSUE_URL}).status_code == 200
         slowest = max(slowest, time.perf_counter() - started)
@@ -610,7 +610,7 @@ def test_prune_only_touches_pr_pilot_clones(workspaces: Path, tmp_path: Path) ->
     try:
         link.symlink_to(outside, target_is_directory=True)
     except (OSError, NotImplementedError):
-        link = None  # symlinks are not available on this platform
+        link = None  # Skip symlink checks on unsupported platforms.
 
     pr_pilot.prune_pr_pilot_workspaces(keep=0, now=now)
 
@@ -648,7 +648,7 @@ def test_push_does_not_set_an_upstream_that_would_store_the_token(
         if "clone" in cmd:
             Path(cmd[-1]).mkdir(parents=True, exist_ok=True)
         stdout = " M src/app.py\n" if "status" in cmd else "abc1234\n" if "rev-parse" in cmd else ""
-        returncode = 1 if "push" in cmd else 0  # a failed push skips the real GitHub PR call
+        returncode = 1 if "push" in cmd else 0
         return subprocess.CompletedProcess(cmd, returncode, stdout=stdout, stderr="")
 
     monkeypatch.chdir(tmp_path)
@@ -704,7 +704,7 @@ def test_postgres_accepts_text_that_jsonb_would_normally_reject(postgres_store: 
 def test_postgres_orders_newest_first_and_schema_setup_is_repeatable(postgres_store: PostgresRunStore) -> None:
     first = postgres_store.record(_run(status="ANALYZED"))
     second = postgres_store.record(_run(kind="execute", status="PR_OPENED"))
-    PostgresRunStore(POSTGRES_URL)._ensure_schema()  # a second process starting up
+    PostgresRunStore(POSTGRES_URL)._ensure_schema()
 
     mine = [row["id"] for row in postgres_store.recent(50) if row["owner"] == TEST_OWNER]
 
@@ -746,11 +746,11 @@ def test_postgres_gives_up_on_a_stuck_statement(
 
 @requires_postgres
 def test_postgres_statement_timeout_does_not_outlive_the_save(postgres_store: PostgresRunStore) -> None:
-    postgres_store.record(_run())  # works through the timeout setup and commits
+    postgres_store.record(_run())
 
     with postgres_store._connection() as conn:
-        # a fresh connection starts from the server default: SET LOCAL never leaks
+        # SET LOCAL must not leak into a new transaction.
         before_set = conn.execute("SHOW statement_timeout").fetchone()
-    assert list(before_set.values())[0] == "15s"  # applied inside this connection's transaction
+    assert list(before_set.values())[0] == "15s"
     with postgres_store._open() as raw:
         assert list(raw.execute("SHOW statement_timeout").fetchone().values())[0] != "15s"
