@@ -1,20 +1,15 @@
-# AegisOS Core Dependencies
 pydantic>=2.5.0
 pydantic-settings>=2.0.0
 
-# LLM Provider (NVIDIA NIM via OpenAI-compatible API)
 langchain-core>=0.2.0
 langchain-openai>=0.1.0
 
 
-# Utilities
 python-dotenv>=1.0.0
 rich>=13.7.0
 
-# Database (PostgreSQL for production run history; SQLite is built into Python)
 psycopg[binary]>=3.2
 
-# Testing
 pytest>=8.0.0
 pytest-asyncio>=0.23.0
 hypothesis>=6.100
@@ -22,7 +17,6 @@ bandit>=1.7.8
 detect-secrets>=1.5.0
 pip-audit>=2.7.0
 
-# Web API & PR Pilot UI server
 fastapi>=0.111.0
 uvicorn>=0.30.0
 websockets>=12.0

@@ -9,7 +9,7 @@ services:
     volumes:
       - ./.aegis:/app/.aegis
       - .:/workspace
-    # the image runs as an ordinary user; local development needs to write to your folders
+    # Bind mounts need root for local development writes.
     user: root
     environment:
       - NVIDIA_API_KEY=${NVIDIA_API_KEY:-}
